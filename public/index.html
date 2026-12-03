@@ -1,0 +1,1344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aggie Ale Back Office</title>
+<meta name="description" content="Game checkout, inventory, orders and missing-piece tracking for Aggie Ale & Games.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23500000'/%3E%3Cg fill='%23E8A5A5'%3E%3Ccircle cx='9' cy='9' r='3'/%3E%3Ccircle cx='23' cy='9' r='3'/%3E%3Ccircle cx='16' cy='16' r='3'/%3E%3Ccircle cx='9' cy='23' r='3'/%3E%3Ccircle cx='23' cy='23' r='3'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:wght@700&family=Carlito:wght@400;700&display=swap">
+<style>
+  /* Bar-tablet back office: maroon bar header, blush paper, game-piece status chips, big tap targets. */
+  :root {
+    --maroon: #500000; --maroon-2: #6A1B1B; --maroon-3: #7E2A2A; --blush: #F3E1DE; --blush-2: #F8ECEA; --paper: #FBF5F3; --card: #FFFFFF;
+    --ink: #2B1414; --muted: #6E4F4D; --line: #E9D9D5; --rose: #E8A5A5; --amber: #E9A936; --amber-2: #F4C15E; --amber-ink: #3B2300; --foam: #FFF8EC;
+    --ok: #1E6B3A; --ok-bg: #E3F1E7; --warn: #8A5300; --warn-bg: #FCEFD9; --bad: #A32A2A; --bad-bg: #FBE3E1; --info: #2F4E7A; --info-bg: #E5ECF6;
+    --display: 'Libre Baskerville', Georgia, serif; --body: 'Carlito', Calibri, 'Segoe UI', Arial, sans-serif;
+    --shadow: 0 1px 2px rgba(80,0,0,0.06), 0 4px 14px rgba(80,0,0,0.06);
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { background: var(--paper) radial-gradient(circle at 100% 0%, #F7E6DF 0, transparent 420px); color: var(--ink); font: 17px/1.45 var(--body); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1.2; color: var(--maroon); text-wrap: balance; }
+  h2 { font-size: 24px; } h3 { font-size: 17px; }
+  p { margin: 0; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  header.top { background: linear-gradient(90deg, #4A0000, #5E0B0B 60%, #6A1B1B); color: #FFFFFF; position: sticky; top: 0; z-index: 5; }
+  header.top .wrap { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; padding-block: 10px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-size: 19px; letter-spacing: 0.01em; }
+  .brand small { display: block; font: 700 11px var(--body); letter-spacing: 0.16em; text-transform: uppercase; color: var(--amber-2); }
+  .logo { width: 38px; height: 38px; flex: none; }
+  .die { width: 30px; height: 30px; border-radius: 7px; background: var(--rose); display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); padding: 5px; flex: none; }
+  .die i { width: 5px; height: 5px; border-radius: 50%; background: var(--maroon); align-self: center; justify-self: center; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; color: #F3E1DE; }
+  .live .dot { width: 9px; height: 9px; border-radius: 50%; background: #5BD18A; box-shadow: 0 0 0 3px rgba(91,209,138,0.25); }
+  .live.off .dot { background: #E0A040; box-shadow: 0 0 0 3px rgba(224,160,64,0.25); }
+  .live.saving .dot { background: #F3E1DE; box-shadow: 0 0 0 3px rgba(243,225,222,0.25); }
+  .who { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex: none; color: #FFFFFF; }
+  .avatar.Owner { background: #7E2A2A; } .avatar.lead { background: #2F4E7A; } .avatar.Staff { background: #5B6B3A; }
+  .avatar { overflow: hidden; }
+  nav.tabs { background: var(--maroon-2); position: sticky; top: 54px; z-index: 4; }
+  nav.tabs .wrap { display: flex; gap: 4px; overflow-x: auto; padding-block: 6px; scrollbar-width: none; }
+  nav.tabs button { background: transparent; color: #F3E1DE; border: 0; padding: 10px 14px; border-radius: 8px; font: inherit; font-weight: 700; cursor: pointer; white-space: nowrap; display: inline-flex; gap: 6px; align-items: center; }
+  nav.tabs button:hover { background: rgba(255,255,255,0.08); }
+  nav.tabs button[aria-current="page"] { background: var(--paper); color: var(--maroon); box-shadow: inset 0 -3px 0 var(--amber); }
+  .badge { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--rose); color: var(--maroon); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+  .badge.hot { background: #FFD3CF; color: var(--bad); }
+  main { padding-block: 22px 70px; }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+  .spread { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); align-items: start; }
+  .kpis { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+  .cols { display: grid; gap: 22px; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 18px; min-width: 0; box-shadow: var(--shadow); }
+  .panel { background: var(--foam); border: 1px solid #F1DDB4; border-radius: 16px; padding: 16px; }
+  .kpi { display: flex; flex-direction: column; gap: 4px; border-top: 4px solid var(--line); }
+  .kpi b { font-family: var(--display); font-size: 32px; color: var(--maroon); line-height: 1.1; font-variant-numeric: tabular-nums; }
+  .kpi.ok { border-top-color: #9FD3B1; } .kpi.warn { border-top-color: #F0C77A; } .kpi.bad { border-top-color: #E99A93; } .kpi.info { border-top-color: #9DB5D8; }
+  .kpi span { color: var(--muted); font-weight: 700; font-size: 15px; }
+  label { display: flex; flex-direction: column; gap: 4px; font-weight: 700; font-size: 15px; }
+  label.check { flex-direction: row; align-items: center; gap: 10px; font-weight: 400; font-size: 17px; }
+  input, select, textarea { font: inherit; font-weight: 400; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #FFFFFF; color: var(--ink); min-height: 46px; width: 100%; }
+  textarea { min-height: 70px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { border-color: var(--maroon-3); }
+  input[type=checkbox], input[type=radio] { min-height: 0; width: 22px; height: 22px; accent-color: #500000; flex: none; }
+  fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+  legend { font-weight: 700; margin-bottom: 8px; padding: 0; }
+  .search { position: relative; }
+  .search input { font-size: 21px; padding: 16px 18px 16px 52px; border-radius: 14px; border: 2px solid var(--line); }
+  .search svg { position: absolute; left: 18px; top: 50%; transform: translateY(-50%); }
+  button.btn { font: inherit; font-weight: 700; background: var(--maroon); color: #FFFFFF; border: 2px solid var(--maroon); border-radius: 10px; padding: 10px 18px; min-height: 46px; cursor: pointer; white-space: nowrap; }
+  button.btn:hover { background: var(--maroon-3); border-color: var(--maroon-3); }
+  button.btn.go, form button.btn[type=submit]:not(.danger):not(.ghost):not(.small), button.btn.small.go { background: var(--amber); border-color: var(--amber); color: var(--amber-ink); box-shadow: 0 2px 0 #B97F17; }
+  button.btn.go:hover, form button.btn[type=submit]:not(.danger):not(.ghost):not(.small):hover { background: var(--amber-2); border-color: var(--amber-2); }
+  button.btn.ghost { background: transparent; color: var(--maroon); }
+  button.btn.ghost:hover { background: var(--blush-2); }
+  button.btn.danger { background: var(--bad); border-color: var(--bad); }
+  button.btn.ok { background: var(--ok); border-color: var(--ok); }
+  button.btn.small { padding: 6px 12px; min-height: 40px; font-size: 15px; }
+  button.btn.light { background: transparent; color: #FFFFFF; border-color: rgba(255,255,255,0.7); }
+  button.btn.light:hover { background: rgba(255,255,255,0.1); }
+  button[disabled] { opacity: 0.55; cursor: wait; }
+  :focus-visible { outline: 3px solid var(--rose); outline-offset: 2px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 700; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .chip.Available, .chip.ok { background: var(--ok-bg); color: var(--ok); }
+  .chip.Out, .chip.warn { background: var(--warn-bg); color: var(--warn); }
+  .chip.Repair, .chip.bad { background: var(--bad-bg); color: var(--bad); }
+  .chip.Retired, .chip.mute { background: #EEE6E4; color: var(--muted); }
+  .chip.info { background: var(--info-bg); color: var(--info); }
+  .tablebox { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 11px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+  td.num, th.num { text-align: right; }
+  tbody tr:hover td { background: var(--blush-2); }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+  .list { display: flex; flex-direction: column; gap: 10px; }
+  .item { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: space-between; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); }
+  .item.over { border-color: #E99A93; background: linear-gradient(90deg, var(--bad-bg), var(--card) 60%); }
+  .item.late { border-color: #F0C77A; background: linear-gradient(90deg, var(--warn-bg), var(--card) 60%); }
+  .item .main { min-width: 0; flex: 1 1 240px; }
+  .item .title { font-weight: 700; font-size: 18px; }
+  .inline { flex-basis: 100%; border-top: 1px dashed var(--line); padding-top: 12px; }
+  .table-pill { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; width: 56px; height: 56px; border-radius: 12px; background: var(--blush); color: var(--maroon); flex: none; }
+  .table-pill b { font-family: var(--display); font-size: 22px; line-height: 1; }
+  .table-pill span { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+  .quick { display: flex; flex-wrap: wrap; gap: 8px; }
+  .quick button { font: inherit; font-weight: 700; border: 1px solid var(--line); background: var(--card); color: var(--maroon); border-radius: 999px; padding: 8px 14px; cursor: pointer; min-height: 40px; }
+  .quick button:hover { background: var(--blush-2); }
+  .note { border-left: 4px solid var(--amber); padding: 6px 0 6px 12px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+  .filters .lbl { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
+  .pills { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pills button { font: inherit; font-weight: 700; font-size: 15px; min-height: 40px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: #FFFFFF; color: var(--maroon); cursor: pointer; }
+  .pills button[aria-pressed="true"] { background: var(--maroon); border-color: var(--maroon); color: #FFFFFF; }
+  .shelf { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  .gcard { text-align: left; font: inherit; color: inherit; cursor: pointer; background: #FFFFFF; border: 1px solid var(--line); border-radius: 14px; padding: 12px 12px 10px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow); position: relative; overflow: hidden; min-height: 118px; }
+  .gcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 5px; background: var(--hue, var(--rose)); }
+  .gcard:hover { border-color: var(--amber); transform: translateY(-1px); }
+  .gcard b { font-size: 17px; line-height: 1.2; margin-top: 4px; }
+  .gcard .meta { display: flex; gap: 10px; font-size: 13px; color: var(--muted); font-weight: 700; flex-wrap: wrap; }
+  .gcard .meta span { display: inline-flex; align-items: center; gap: 4px; }
+  .gcard .warn { font-size: 12px; color: var(--warn); font-weight: 700; }
+  .gcard .cta { margin-top: auto; font-size: 13px; font-weight: 700; color: var(--maroon-3); }
+  .warnbox { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 10px 12px; font-weight: 700; }
+  .feed { display: flex; flex-direction: column; gap: 10px; max-height: 420px; overflow-y: auto; }
+  .feed .ev { display: flex; gap: 10px; align-items: flex-start; }
+  .feed .ev .avatar { width: 28px; height: 28px; font-size: 12px; }
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .timeline li { position: relative; }
+  .timeline li::before { content: ""; position: absolute; left: -20px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: var(--rose); border: 2px solid var(--card); }
+  .chart { display: flex; align-items: flex-end; gap: 10px; height: 150px; padding-top: 10px; }
+  .chart .bar { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; height: 100%; justify-content: flex-end; }
+  .chart .bar i { width: 100%; max-width: 46px; border-radius: 8px 8px 3px 3px; background: var(--rose); min-height: 4px; }
+  .chart .bar.today i { background: var(--maroon); }
+  .chart .bar b { font-size: 14px; font-variant-numeric: tabular-nums; }
+  .chart .bar span { font-size: 13px; color: var(--muted); }
+  .meter { height: 6px; border-radius: 3px; background: var(--blush); margin-top: 6px; }
+  .meter i { display: block; height: 6px; border-radius: 3px; }
+  #toast { position: fixed; left: 50%; bottom: calc(22px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: var(--ink); color: #FFFFFF; padding: 12px 18px; border-radius: 12px; font-weight: 700; max-width: calc(100% - 32px); box-shadow: 0 10px 30px rgba(0,0,0,0.25); z-index: 20; }
+  #toast.err { background: var(--bad); }
+  #toast.info { background: var(--info); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button[aria-pressed="true"], .seg button[aria-pressed="true"]:hover { background: var(--maroon); border-color: var(--maroon); color: #FFFFFF; }
+  .pills button:hover { border-color: var(--amber); }
+  .pills button[aria-pressed="true"]:hover { border-color: var(--maroon); }
+  .pieces { display: flex; flex-direction: column; gap: 8px; }
+  .pieces .pr { display: grid; grid-template-columns: minmax(0, 1fr) 90px 44px; gap: 8px; align-items: end; }
+  .xbtn { min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: #FFFFFF; color: var(--muted); font: 700 20px var(--body); cursor: pointer; }
+  details > summary { cursor: pointer; font-weight: 700; color: var(--maroon); }
+  hr.soft { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+  .lock { min-height: 100vh; background: radial-gradient(circle at 85% -10%, rgba(233,169,54,0.28), transparent 420px), radial-gradient(circle at 10% 0%, #6A1B1B, #500000 55%, #2E0000); color: #FFFFFF; padding-block: 34px 60px; }
+  .lock .wrap { max-width: 1120px; }
+  .lock .find { position: relative; max-width: 520px; width: 100%; }
+  .lock .find input { background: rgba(255,255,255,0.96); border: 0; font-size: 19px; padding: 14px 16px 14px 48px; border-radius: 14px; }
+  .lock .find svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); }
+  .group-h { color: var(--amber-2); font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; font-size: 13px; }
+  .lock h1 { color: #FFFFFF; font-size: 30px; }
+  .tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .tiles.big { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  .tile { background: rgba(255,255,255,0.09); border: 1px solid rgba(255,255,255,0.22); color: #FFFFFF; border-radius: 16px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; cursor: pointer; font: inherit; text-align: center; }
+  .tile:hover { background: rgba(255,255,255,0.15); }
+  .tile:hover { border-color: var(--amber-2); }
+  .tile .avatar { width: 64px; height: 64px; font-size: 22px; border: 3px solid rgba(255,255,255,0.55); }
+  .tile span.nm { font-weight: 700; font-size: 18px; }
+  .tile small { color: #FFFFFF; font-size: 14px; font-weight: 700; background: rgba(255,255,255,0.14); padding: 2px 10px; border-radius: 999px; }
+  .tile .on { font-size: 13px; color: #0F3D20; background: #8FE3AE; font-weight: 700; padding: 2px 10px; border-radius: 999px; }
+  .avatar img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
+  .pinbox { max-width: 340px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; align-items: center; }
+  .dots { display: flex; gap: 14px; }
+  .dots i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #F3E1DE; }
+  .dots i.f { background: #F3E1DE; }
+  .pad { display: grid; grid-template-columns: repeat(3, 84px); gap: 14px; }
+  .pad button { height: 84px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.25); background: rgba(255,255,255,0.08); color: #FFFFFF; font: 700 28px var(--body); cursor: pointer; }
+  .pad button:hover { background: rgba(255,255,255,0.18); }
+  .pad button.txt { font-size: 15px; }
+  .shake { animation: shake 0.35s; }
+  @keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  .sample { background: #FFF1D6; color: #6B4100; font-weight: 700; font-size: 14px; text-align: center; padding: 6px 12px; }
+  @media (max-width: 520px) { .pad { grid-template-columns: repeat(3, 72px); } .pad button { height: 72px; } h2 { font-size: 21px; } .kpi b { font-size: 26px; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+var S = { token: null, data: null, latest: null, view: 'checkout', ui: {}, reports: null, admin: null, adminTab: 'items', invTab: 'stock', libTab: 'games',
+          version: '', lastSync: 0, online: true, staff: [], pinFor: null, pin: '', idleAt: Date.now(), pending: 0, queue: Promise.resolve() };
+var VIEWS = [
+  ['dashboard', 'Dashboard', 1], ['checkout', 'Checkout', 1], ['library', 'Library', 1],
+  ['inventory', 'Inventory', 1], ['count', 'Count', 2], ['reports', 'Reports', 3], ['admin', 'Admin', 3]
+];
+var SEARCH_ICON = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6E4F4D" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>';
+var COMMON_PIECES = ['cards', 'dice', 'player pieces', 'tokens', 'tiles', 'rule book', 'timer', 'score pad', 'board'];
+var TZ = 'America/Chicago';
+
+/* ---------- formatting ---------- */
+function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function money(n) { return (n < 0 ? '−$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US'); }
+function money2(n) { return '$' + (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function qty(n) { return (Math.round(n * 100) / 100).toLocaleString('en-US'); }
+function time(iso) { if (!iso) return ''; return new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: TZ }); }
+function stamp(iso) { if (!iso) return ''; return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: TZ }) + ', ' + time(iso); }
+function dayKey(ms) { return new Date(ms).toLocaleDateString('en-CA', { timeZone: TZ }); }
+function todayKey() { return dayKey(Date.now()); }
+function addDays(key, n) { var d = new Date(key + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function dueText(key) {
+  if (!key) return 'no date set';
+  var t = todayKey();
+  if (key === t) return 'due today';
+  if (key === addDays(t, 1)) return 'due tomorrow';
+  if (key < t) { var n = Math.round((Date.parse(t) - Date.parse(key)) / 86400000); return n + (n === 1 ? ' day' : ' days') + ' late'; }
+  return 'due ' + new Date(key + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+function isLate(o) { return o.expected && o.expected < todayKey(); }
+function ago(iso) {
+  var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < 1) return 'just now'; if (m < 60) return m + ' min ago';
+  var h = Math.round(m / 60); if (h < 24) return h + ' h ago';
+  var d = Math.round(h / 24); if (d < 7) return d + (d === 1 ? ' day ago' : ' days ago');
+  return stamp(iso);
+}
+function mins(m) { return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; }
+function initials(n) { return String(n).split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w[0]; }).join('').toUpperCase(); }
+function roleClass(r) { return r === 'Owner' ? 'Owner' : r === 'Shift lead' ? 'lead' : 'Staff'; }
+function staffRole(name) { var s = S.staff.filter(function (x) { return x.name === name; })[0]; return s ? s.role : 'Staff'; }
+var HUES = ['#7E2A2A', '#2F4E7A', '#5B6B3A', '#8A4B12', '#5A3D7A', '#1F6B6B', '#A04A6A', '#3F5F2A', '#6B4A2F', '#2E5A8A', '#8A2F4F', '#4B6B8A'];
+function hueOf(name) { var h = 0; String(name).split('').forEach(function (c) { h = (h * 31 + c.charCodeAt(0)) >>> 0; }); return HUES[h % HUES.length]; }
+function photoOf(name) { var p = S.staff.filter(function (x) { return x.name === name; })[0]; return p && p.photo ? p.photo : ''; }
+function avatar(name, role) {
+  var ph = photoOf(name);
+  return '<span class="avatar ' + roleClass(role || staffRole(name)) + '" aria-hidden="true" style="background:' + hueOf(name) + '">' + (ph ? '<img src="' + esc(ph) + '" alt="">' : esc(initials(name))) + '</span>';
+}
+/* A pint glass with a game pawn: ale and games in one mark. */
+function logo() {
+  return '<svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="10" fill="#F4C15E"/>' +
+    '<path d="M9 11h15l-1.6 20.2a2 2 0 0 1-2 1.8h-7.8a2 2 0 0 1-2-1.8z" fill="#FFF8EC"/><path d="M10 17h13l-1.1 14a1.4 1.4 0 0 1-1.4 1.3h-8a1.4 1.4 0 0 1-1.4-1.3z" fill="#E9A936"/>' +
+    '<path d="M9 11c0-2.6 2-3.6 3.6-3.1 1-1.9 4-2.2 5.2-.4 1.8-.8 4.2.3 4.2 2.4V11z" fill="#FFFFFF"/>' +
+    '<circle cx="30" cy="20.5" r="3.2" fill="#500000"/><path d="M26.2 33c.3-4.5 1.6-7.6 3.8-8.8 2.2 1.2 3.5 4.3 3.8 8.8z" fill="#500000"/><rect x="25.4" y="32" width="9.2" height="2.2" rx="1.1" fill="#500000"/></svg>';
+}
+function first(n) { return String(n || '').split(' ')[0]; }
+function lvl() { return S.data ? S.data.me.level : 0; }
+function $(id) { return document.getElementById(id); }
+function val(id) { var el = $(id); return el ? el.value : ''; }
+function openOrder(o) { return o.status === 'Ordered' || o.status === 'Partly received'; }
+function openIssue(x) { return x.status !== 'Resolved'; }
+function formOpen() { var u = S.ui; return !!(u.sel || u.checkin || u.void || u.report || u.clear || u.inv || u.recv || u.ord || u.orderEdit || u.issueAct || u.orderFor); }
+function typing() { var a = document.activeElement; return a && /INPUT|TEXTAREA|SELECT/.test(a.tagName) && a.id !== 'q'; }
+function keepUi() { return { q: S.ui.q, lib: S.ui.lib, cat: S.ui.cat, showDone: S.ui.showDone, coP: S.ui.coP, coT: S.ui.coT }; }
+var PLAYERS = [['', 'Any'], ['2', '2'], ['3-4', '3–4'], ['5-6', '5–6'], ['7+', '7+']];
+var TIMES = [['', 'Any'], ['20', 'Quick, 20 min or less'], ['45', 'Under 45 min'], ['long', 'Longer games']];
+function fitsPlayers(g, p) {
+  if (!p) return true;
+  // A game fits if it supports at least one group size in the range.
+  var lo = p === '7+' ? 7 : Number(p.split('-')[0]), hi = p === '7+' ? 99 : Number(p.split('-')[1] || p);
+  return g.minP <= hi && g.maxP >= lo;
+}
+function fitsTime(g, t) { return !t || (t === 'long' ? g.minutes > 45 : g.minutes <= Number(t)); }
+function fitsFilters(g) { return fitsPlayers(g, S.ui.coP || '') && fitsTime(g, S.ui.coT || ''); }
+
+function toast(msg, kind) {
+  var t = $('toast'); t.textContent = msg; t.className = kind || ''; t.hidden = false;
+  clearTimeout(toast.timer); toast.timer = setTimeout(function () { t.hidden = true; }, kind === 'err' ? 6500 : 3200);
+}
+
+/* ---------- talking to the server ---------- */
+function post(action, args, extra) {
+  var body = JSON.stringify(Object.assign({ action: action, token: S.token, args: args || {} }, extra || {}));
+  return fetch('/api', { method: 'POST', headers: { 'content-type': 'application/json' }, body: body })
+    .catch(function () { throw new Error('NETWORK'); })
+    .then(function (r) {
+      return r.json().catch(function () { return { error: 'The server sent back something unexpected (' + r.status + ').' }; }).then(function (b) {
+        if (!r.ok || b.error) { var e = new Error(b.error || 'Error ' + r.status); e.status = r.status; throw e; }
+        return b;
+      });
+    });
+}
+function handleErr(e, quiet) {
+  var m = e && e.message ? e.message : String(e);
+  if (m === 'SIGNED_OUT') { lockScreen(true); toast('Your session ended. Sign in again.', 'err'); return; }
+  if (m === 'NETWORK') { S.online = false; paintLive(); if (!quiet) toast('No connection. That was not saved; try again.', 'err'); return; }
+  if (!quiet) toast(m, 'err');
+}
+
+/* Saves run one after another, so quick taps never trip over each other. */
+function enqueue(fn) {
+  S.pending++; paintLive();
+  var p = S.queue.then(fn);
+  S.queue = p.catch(function () {}).then(function () { S.pending--; paintLive(); });
+  return p;
+}
+function applyServer(res) {
+  S.online = true; S.lastSync = Date.now();
+  if (res && res.v) S.version = res.v;
+  if (res && res.data && res.data.me) {
+    if (S.pending > 1) S.latest = res.data; else { S.data = res.data; S.latest = null; }
+  }
+}
+/* A change that waits for the server (admin screens). */
+function call(action, args, okMsg) {
+  setBusy(true);
+  return enqueue(function () { return post(action, args); }).then(function (res) {
+    setBusy(false); if (action !== 'reports' && action !== 'adminData' && action !== 'exportData') applyServer(res);
+    if (okMsg) toast(okMsg);
+    return res.data;
+  }, function (e) { setBusy(false); handleErr(e); throw e; });
+}
+/* Show the change on screen at once; the save runs in the background. If it fails, reload the truth. */
+function optimistic(apply, action, args, okMsg) {
+  try { apply(S.data); } catch (e) {}
+  S.ui = keepUi(); render();
+  if (okMsg) toast(okMsg);
+  return enqueue(function () { return post(action, args); }).then(function (res) {
+    applyServer(res);
+    if (S.pending <= 1 && !formOpen() && !typing()) { var y = window.scrollY; render(); window.scrollTo(0, y); }
+  }, function (e) {
+    handleErr(e);
+    if (e && e.message !== 'SIGNED_OUT') refresh('');
+  });
+}
+function setBusy(b) { document.querySelectorAll('main button.btn').forEach(function (x) { x.disabled = b; }); }
+
+/* ---------- sign-in: tap your name, then PIN ---------- */
+function saveToken(t) { try { t ? sessionStorage.setItem('aa_tok', t) : sessionStorage.removeItem('aa_tok'); } catch (e) {} }
+function loadToken() { try { return sessionStorage.getItem('aa_tok'); } catch (e) { return null; } }
+
+function lockScreen(silent) {
+  if (S.token && !silent) post('logout').catch(function () {});
+  S.token = null; S.data = null; S.latest = null; S.ui = {}; S.pinFor = null; S.pin = ''; S.reports = null; S.admin = null; saveToken(null);
+  $('root').innerHTML = '<div class="lock"><div class="wrap stack" style="gap:26px">' +
+    '<div class="spread"><div class="brand">' + logo() + '<h1>Aggie Ale Back Office</h1></div>' +
+    '<span class="live" style="color:#FFFFFF;font-weight:700"><span class="dot"></span>Tap your name to start your shift</span></div>' +
+    '<div id="lockBody"><p style="color:#F3E1DE">Loading staff…</p></div></div></div>';
+  dieDots();
+  post('staffNames').then(function (r) { S.staff = r.data; drawTiles(); })
+    .catch(function (e) { $('lockBody').innerHTML = '<p style="color:#FFD3CF">' + esc(e.message === 'NETWORK' ? 'No connection. Check the Wi-Fi and reload.' : e.message) + '</p>'; });
+}
+function dieDots() {}
+
+function recentNames() { try { return JSON.parse(localStorage.getItem('aa_recent') || '[]'); } catch (e) { return []; } }
+function rememberName(n) { try { var r = recentNames().filter(function (x) { return x !== n; }); r.unshift(n); localStorage.setItem('aa_recent', JSON.stringify(r.slice(0, 4))); } catch (e) {} }
+function tile(s) { return '<button class="tile" data-tile="' + esc(s.name) + '">' + avatar(s.name, s.role) + '<span class="nm">' + esc(s.name) + '</span>' + (s.on ? '<span class="on">● On shift</span>' : '<small>' + esc(s.role) + '</small>') + '</button>'; }
+function drawTiles() {
+  var q = (S.lockQ || '').trim().toLowerCase();
+  var find = '<div class="find">' + SEARCH_ICON + '<input id="lockQ" autocomplete="off" placeholder="Find your name" aria-label="Find your name" value="' + esc(S.lockQ || '') + '"></div>';
+  var body;
+  if (q) {
+    var hits = S.staff.filter(function (s) { return s.name.toLowerCase().indexOf(q) > -1; });
+    body = hits.length ? '<div class="tiles big">' + hits.map(tile).join('') + '</div>' : '<p style="color:#FFFFFF">No one named "' + esc(S.lockQ) + '". Ask an owner to add you.</p>';
+  } else {
+    var recent = recentNames().map(function (n) { return S.staff.filter(function (s) { return s.name === n; })[0]; }).filter(Boolean);
+    // Staff use it most, so they come first; owners last.
+    body = (recent.length ? '<div class="stack" style="gap:10px;margin-bottom:26px"><p class="group-h">Recent on this device</p><div class="tiles big">' + recent.map(tile).join('') + '</div></div>' : '') +
+      ['Staff', 'Shift lead', 'Owner'].map(function (g) {
+        var people = S.staff.filter(function (s) { return s.role === g; });
+        if (!people.length) return '';
+        return '<div class="stack" style="gap:10px;margin-bottom:26px"><p class="group-h">' + (g === 'Staff' ? 'Staff' : g + 's') + '</p><div class="tiles">' + people.map(tile).join('') + '</div></div>';
+      }).join('');
+  }
+  $('lockBody').innerHTML = '<div class="stack" style="gap:22px">' + find + '<div id="tileBox">' + body + '</div></div>';
+}
+function redrawTiles() { var y = $('lockQ'), pos = y ? y.selectionStart : 0; drawTiles(); var n = $('lockQ'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } }
+
+function drawPin(shake) {
+  var s = S.staff.filter(function (x) { return x.name === S.pinFor; })[0] || { name: S.pinFor, role: 'Staff' };
+  var dots = [0, 1, 2, 3].map(function (i) { return '<i class="' + (i < S.pin.length ? 'f' : '') + '"></i>'; }).join('');
+  var keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'back', '0', 'clear'].map(function (k) {
+    if (k === 'back') return '<button class="txt" data-pinkey="back" aria-label="Back to names">Back</button>';
+    if (k === 'clear') return '<button class="txt" data-pinkey="clear" aria-label="Delete last digit">Delete</button>';
+    return '<button data-pinkey="' + k + '">' + k + '</button>';
+  }).join('');
+  $('lockBody').innerHTML = '<div class="pinbox' + (shake ? ' shake' : '') + '">' + avatar(s.name, s.role) +
+    '<p style="font-size:24px;font-weight:700">' + esc(s.name) + '</p><p style="color:#FFFFFF">' + (S.pinBusy ? 'Checking…' : 'Enter your 4-digit PIN') + '</p>' +
+    '<div class="dots" aria-label="' + S.pin.length + ' of 4 digits entered">' + dots + '</div>' +
+    '<input id="pinInput" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="PIN" style="position:absolute;opacity:0;width:1px;height:1px">' +
+    '<div class="pad">' + keys + '</div></div>';
+  var inp = $('pinInput'); if (inp) inp.focus({ preventScroll: true });
+}
+
+function pinKey(k) {
+  if (S.pinBusy) return;
+  if (k === 'back') { S.pinFor = null; S.pin = ''; return drawTiles(); }
+  if (k === 'clear') { S.pin = S.pin.slice(0, -1); return drawPin(); }
+  if (S.pin.length >= 4) return;
+  S.pin += k;
+  if (S.pin.length === 4) {
+    S.pinBusy = true; drawPin();
+    post('login', { name: S.pinFor, pin: S.pin }).then(function (r) {
+      S.pinBusy = false; S.token = r.data.token; saveToken(r.data.token); S.idleAt = Date.now(); rememberName(r.data.name); S.lockQ = '';
+      S.data = r.data.boot; S.version = r.v; S.lastSync = Date.now(); S.online = true;
+      S.view = lvl() >= 2 ? 'dashboard' : 'checkout'; render(); toast('Welcome, ' + first(S.data.me.name) + '.');
+    }).catch(function (e) {
+      S.pinBusy = false; S.pin = ''; drawPin(true); toast(e.message === 'NETWORK' ? 'No connection. Try again.' : e.message, 'err');
+    });
+  } else drawPin();
+}
+
+/* ---------- shell ---------- */
+function counts() {
+  var d = S.data;
+  return {
+    over: d.open.filter(function (o) { return o.overdue; }).length,
+    reorder: d.items.filter(function (i) { return i.needsOrder; }).length,
+    arriving: d.orders.filter(function (o) { return openOrder(o) && o.expected && o.expected <= todayKey(); }).length,
+    problems: d.issues.filter(openIssue).length
+  };
+}
+function render() {
+  if (S.latest && S.pending === 0 && !formOpen() && !typing()) { S.data = S.latest; S.latest = null; }
+  var me = S.data.me, d = S.data, c = counts();
+  var badges = {
+    checkout: d.open.length ? '<span class="badge' + (c.over ? ' hot' : '') + '">' + d.open.length + '</span>' : '',
+    library: c.problems ? '<span class="badge hot">' + c.problems + '</span>' : '',
+    inventory: (c.reorder + c.arriving) ? '<span class="badge' + (c.reorder ? ' hot' : '') + '">' + (c.reorder + c.arriving) + '</span>' : ''
+  };
+  var nav = VIEWS.filter(function (v) { return me.level >= v[2]; }).map(function (v) {
+    return '<button data-view="' + v[0] + '"' + (S.view === v[0] ? ' aria-current="page"' : '') + '>' + v[1] + (badges[v[0]] || '') + '</button>';
+  }).join('');
+  $('root').innerHTML = '<header class="top"><div class="wrap"><div class="brand">' + logo() + '<span>Aggie Ale &amp; Games<small>Back office</small></span></div>' +
+    '<span class="live" id="live"></span>' +
+    '<span class="who">' + avatar(me.name, me.role) + '<span><b>' + esc(me.name) + '</b><br><span class="small" style="color:#F3E1DE">' + esc(me.role) + '</span></span>' +
+    '<button class="btn light small" data-act="switch">Switch user</button></span></div></header>' +
+    '<nav class="tabs" aria-label="Screens"><div class="wrap">' + nav + '</div></nav>' +
+    (d.sample ? '<div class="sample">Sample data: every name, item, order and checkout here is made up for testing.</div>' : '') +
+    '<main class="wrap" id="view"></main>';
+  dieDots(); paintLive(); renderView();
+}
+
+function paintLive() {
+  var el = $('live'); if (!el) return;
+  var secs = S.lastSync ? Math.round((Date.now() - S.lastSync) / 1000) : 0;
+  var on = (S.data && S.data.onShift) ? S.data.onShift.length : 0;
+  el.className = 'live' + (!S.online ? ' off' : S.pending ? ' saving' : '');
+  el.innerHTML = '<span class="dot"></span>' + (!S.online ? 'Offline · retrying' : S.pending ? 'Saving…' : 'Live · ' + on + ' on shift · synced ' + (secs < 5 ? 'just now' : secs + 's ago'));
+}
+
+function renderView() {
+  var v = { dashboard: viewDashboard, checkout: viewCheckout, library: viewLibrary, inventory: viewInventory,
+            count: viewCount, reports: viewReports, admin: viewAdmin }[S.view] || viewCheckout;
+  $('view').innerHTML = v();
+  if (S.view === 'checkout') { renderResults(); if (!formOpen() && window.innerWidth > 700) $('q').focus({ preventScroll: true }); }
+  if (S.view === 'library' && S.libTab === 'games') renderLibraryRows();
+}
+function seg(name, opts, cur) {
+  return '<div class="seg" role="group" aria-label="' + esc(name) + '">' + opts.map(function (o) {
+    return '<button class="btn ghost small" aria-pressed="' + (cur === o[0]) + '" data-act="' + o[2] + '" data-val="' + esc(o[0]) + '">' + o[1] + '</button>'; }).join('') + '</div>';
+}
+
+/* ---------- dashboard ---------- */
+function weekBars() {
+  var keys = []; for (var i = 6; i >= 0; i--) keys.push(addDays(todayKey(), -i));
+  var n = {}; keys.forEach(function (k) { n[k] = 0; });
+  S.data.outs.forEach(function (t) { var k = dayKey(Date.parse(t)); if (k in n) n[k]++; });
+  return keys.map(function (k) { return { key: k, n: n[k] }; });
+}
+function viewDashboard() {
+  var d = S.data, c = counts();
+  var needs = d.items.filter(function (i) { return i.needsOrder; });
+  var over = d.open.filter(function (o) { return o.overdue; });
+  var probs = d.issues.filter(openIssue);
+  var arriving = d.orders.filter(openOrder).sort(function (a, b) { return (a.expected || '9') < (b.expected || '9') ? -1 : 1; });
+  var avail = d.games.filter(function (g) { return g.status === 'Available'; }).length;
+  function kpi(n, label, tone, view) { return '<button class="card kpi ' + tone + '" data-view="' + view + '" style="text-align:left;font:inherit;cursor:pointer"><b>' + n + '</b><span>' + label + '</span></button>'; }
+  var week = weekBars(), max = Math.max.apply(null, week.map(function (w) { return w.n; }).concat([1]));
+  var chart = '<div class="chart" role="img" aria-label="Checkouts per day for the last 7 days">' + week.map(function (w, i) {
+    var day = new Date(w.key + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
+    return '<div class="bar' + (i === 6 ? ' today' : '') + '"><b>' + w.n + '</b><i style="height:' + Math.max(4, Math.round(w.n / max * 100)) + '%"></i><span>' + (i === 6 ? 'Today' : day) + '</span></div>';
+  }).join('') + '</div>';
+  var onShift = d.onShift.length ? d.onShift.map(function (n) { return '<span class="row" style="gap:8px;align-items:center">' + avatar(n) + esc(n) + '</span>'; }).join('') : '<p class="muted">Nobody signed in.</p>';
+  var notes = d.notes.length ? d.notes.slice(0, 5).map(function (n) { return '<div class="note"><p>' + esc(n.note) + '</p><p class="muted small">' + esc(n.staff) + ' · ' + ago(n.t) + '</p></div>'; }).join('') : '<p class="muted">No notes yet.</p>';
+  var today = todayKey();
+  var acts = d.activity.filter(function (a) { return dayKey(Date.parse(a.t)) === today; }).slice(0, 20);
+  var feed = acts.length ? acts.map(function (a) { return '<div class="ev">' + avatar(a.staff) + '<div><p><b>' + esc(first(a.staff)) + '</b> ' + esc(a.action.toLowerCase()) + '</p><p class="muted small">' + esc(a.detail) + ' · ' + time(a.t) + '</p></div></div>'; }).join('') : '<p class="muted">Nothing yet today.</p>';
+  var attention = over.map(function (o) { return '<div class="spread"><span><span class="chip bad">Overdue</span> <b>' + esc(o.title) + '</b> · table ' + esc(o.table) + ' · ' + esc(o.guest) + '</span><span class="muted">' + mins(o.minutes) + '</span></div>'; })
+    .concat(arriving.filter(isLate).map(function (o) { return '<div class="spread"><span><span class="chip warn">Late delivery</span> <b>' + esc(o.item) + '</b> · ' + esc(o.vendor) + '</span><span class="muted">' + dueText(o.expected) + '</span></div>'; }))
+    .concat(needs.map(function (i) { return '<div class="spread"><span><span class="chip bad">Reorder</span> <b>' + esc(i.name) + '</b></span><span class="muted">' + qty(i.onHand) + ' ' + esc(i.unit) + ' left, nothing on order</span></div>'; }))
+    .concat(probs.map(function (x) { return '<div class="spread"><span><span class="chip ' + (x.playable ? 'warn' : 'bad') + '">' + (x.playable ? 'Playable' : 'Set aside') + '</span> <b>' + esc(x.title) + '</b> ' + esc(x.gameId) + ' · ' + esc(x.summary) + '</span><span class="muted small">' + esc(x.status) + ' · ' + ago(x.reportedAt) + '</span></div>'; }));
+  var arr = arriving.length ? arriving.slice(0, 6).map(function (o) {
+    return '<div class="spread"><span><b>' + esc(o.item) + '</b> <span class="muted">· ' + qty(o.remaining) + ' ' + esc(o.unit) + ' from ' + esc(o.vendor) + '</span></span><span class="chip ' + (isLate(o) ? 'bad' : o.expected === today ? 'warn' : 'info') + '">' + dueText(o.expected) + '</span></div>'; }).join('') +
+    '<button class="btn ghost small" data-act="goOrders" style="align-self:flex-start">See all orders</button>' : '<p class="muted">Nothing on order.</p>';
+  return '<div class="stack" style="gap:20px"><div class="spread"><h2>Tonight at a glance</h2><span class="muted">' + new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ }) + '</span></div>' +
+    '<div class="kpis">' + kpi(d.open.length, 'Games out now', d.open.length ? 'warn' : 'ok', 'checkout') +
+      kpi(c.over, 'Overdue, over ' + d.settings.OVERDUE_HOURS + ' h', c.over ? 'bad' : 'ok', 'checkout') +
+      kpi(avail, 'Games on the shelf', 'ok', 'library') +
+      kpi(c.problems, 'Games with a problem', c.problems ? 'bad' : 'ok', 'library') +
+      kpi(c.reorder, 'Need ordering', c.reorder ? 'bad' : 'ok', 'inventory') +
+      kpi(arriving.length, 'Orders on the way', arriving.some(isLate) ? 'warn' : 'info', 'inventory') + '</div>' +
+    '<div class="cols"><div class="stack">' +
+      '<div class="card stack"><h3>Needs attention</h3>' + (attention.length ? '<div class="list">' + attention.join('') + '</div>' : '<p class="muted">All clear.</p>') + '</div>' +
+      '<div class="card stack"><h3>Deliveries on the way</h3>' + arr + '</div>' +
+      '<div class="card stack"><div class="spread"><h3>Checkouts, last 7 days</h3><span class="muted small">' + week.reduce(function (s, w) { return s + w.n; }, 0) + ' total</span></div>' + chart + '</div>' +
+    '</div><div class="stack">' +
+      '<div class="card stack"><h3>On shift now</h3><div class="row" style="gap:12px">' + onShift + '</div></div>' +
+      '<div class="card stack"><h3>Shift notes</h3><form id="noteForm" class="row" style="align-items:stretch"><input id="noteText" maxlength="300" placeholder="Leave a note for the next shift" aria-label="Shift note" style="flex:1 1 220px;width:auto"><button class="btn" type="submit">Post</button></form>' + notes + '</div>' +
+      '<div class="card stack"><h3>Today\'s activity</h3><div class="feed">' + feed + '</div></div>' +
+    '</div></div></div>';
+}
+
+/* ---------- checkout ---------- */
+function gameById(id) { return S.data.games.filter(function (g) { return g.id === id; })[0]; }
+function viewCheckout() {
+  var d = S.data, sel = S.ui.sel ? gameById(S.ui.sel) : null;
+  var warn = sel && sel.issue ? '<p class="warnbox">Heads up: ' + esc(sel.issue.summary) + '. Still playable; tell the guest.</p>' : '';
+  var form = sel ? '<form class="panel stack" id="coForm"><div class="spread"><h3>Check out ' + esc(sel.title) + '</h3><span class="muted">' + esc(sel.id) + ' · shelf ' + esc(sel.shelf) + '</span></div>' + warn +
+    '<div class="row"><label for="coGuest" style="flex:1 1 200px">Guest first name<input id="coGuest" maxlength="40" required autocomplete="off"></label>' +
+    '<label for="coTable" style="flex:0 1 120px">Table<input id="coTable" maxlength="10" required autocomplete="off" inputmode="numeric"></label></div>' +
+    '<label class="check" for="coId"><input type="checkbox" id="coId" checked> ID or card held behind the bar</label>' +
+    '<div class="row"><button class="btn" type="submit">Check out</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>' : '';
+  var titles = {}, order = [];
+  d.games.filter(function (g) { return g.status === 'Available' && fitsFilters(g); }).sort(function (a, b) { return b.times - a.times; }).forEach(function (g) {
+    if (!titles[g.title]) { titles[g.title] = { g: g, n: 0, times: 0 }; order.push(g.title); }
+    titles[g.title].n++; titles[g.title].times += g.times;
+  });
+  var filters = '<div class="card stack" style="gap:12px;padding:14px 16px"><div class="filters"><span class="lbl">Players</span><div class="pills" role="group" aria-label="Number of players">' +
+    PLAYERS.map(function (p) { return '<button type="button" data-act="coP" data-val="' + p[0] + '" aria-pressed="' + ((S.ui.coP || '') === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div></div>' +
+    '<div class="filters"><span class="lbl">Time</span><div class="pills" role="group" aria-label="Play time">' +
+    TIMES.map(function (p) { return '<button type="button" data-act="coT" data-val="' + p[0] + '" aria-pressed="' + ((S.ui.coT || '') === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div></div></div>';
+  var shelf = order.length ? '<div class="shelf">' + order.map(function (t) {
+    var x = titles[t], g = x.g;
+    return '<button class="gcard" data-act="select" data-id="' + esc(g.id) + '" style="--hue:' + hueOf(t) + '"><b>' + esc(t) + '</b>' +
+      '<span class="meta"><span>👥 ' + g.minP + (g.maxP > g.minP ? '–' + g.maxP : '') + '</span><span>⏱ ' + g.minutes + ' min</span><span>Shelf ' + esc(g.shelf) + '</span></span>' +
+      (g.issue ? '<span class="warn">' + esc(g.issue.summary) + '</span>' : '') +
+      '<span class="cta">' + (x.n > 1 ? x.n + ' copies on the shelf' : 'Check out') + ' →</span></button>';
+  }).join('') + '</div>' : '<div class="card"><p class="muted">No games on the shelf match. Try another group size or time.</p></div>';
+  var out = d.open.length ? '<div class="list">' + d.open.map(outRow).join('') + '</div>' : '<div class="card"><p class="muted">No games out. Check one out on the left.</p></div>';
+  return '<div class="cols"><div class="stack">' +
+      '<div class="search">' + SEARCH_ICON + '<input id="q" autocomplete="off" placeholder="Search a game, type its ID, or scan its barcode" aria-label="Find a game" value="' + esc(S.ui.q || '') + '"></div>' +
+      '<div id="results" class="list"></div>' + form +
+      (!sel ? filters : '') +
+      (!(S.ui.q || '').trim() && !sel ? '<div class="stack" style="gap:8px" id="shelfBox"><div class="spread"><p class="muted small" style="font-weight:700;text-transform:uppercase;letter-spacing:0.06em">On the shelf now' + (S.ui.coP || S.ui.coT ? ', filtered' : ', most popular first') + '</p><span class="muted small">' + order.length + ' games</span></div>' + shelf + '</div>' : '') +
+    '</div><div class="stack"><div class="spread"><h2>Out now</h2><span class="muted">' + d.open.length + ' games · ' + d.open.filter(function (o) { return o.overdue; }).length + ' overdue</span></div>' + out + '</div></div>';
+}
+
+/* The missing/damaged report used at check-in and from the library. */
+function reportForm(prefix) {
+  var r = S.ui.rep || (S.ui.rep = { kind: 'Missing', rows: [{ what: '', qty: 1 }], playable: null, detail: '' });
+  return '<div class="stack" id="' + prefix + 'Rep" style="gap:12px">' +
+    '<fieldset><legend>What happened?</legend>' + seg('Kind of problem', [['Missing', 'Pieces missing', 'repKind'], ['Damaged', 'Something damaged', 'repKind'], ['Both', 'Both', 'repKind']], r.kind) + '</fieldset>' +
+    '<div class="stack" style="gap:6px"><p style="font-weight:700;font-size:15px">Which pieces, and how many?</p><div class="pieces">' +
+      r.rows.map(function (p, i) { return '<div class="pr"><label>Piece<input data-rep="what" data-i="' + i + '" maxlength="80" autocomplete="off" value="' + esc(p.what) + '" placeholder="e.g. red road, word cards"></label>' +
+        '<label>How many<input data-rep="qty" data-i="' + i + '" type="number" min="1" max="999" step="1" value="' + esc(p.qty) + '"></label>' +
+        '<button type="button" class="xbtn" data-act="repDel" data-i="' + i + '" aria-label="Remove this piece"' + (r.rows.length < 2 ? ' disabled' : '') + '>×</button></div>'; }).join('') +
+    '</div><div class="quick">' + COMMON_PIECES.map(function (p) { return '<button type="button" data-act="repQuick" data-val="' + p + '">+ ' + p + '</button>'; }).join('') +
+      '<button type="button" data-act="repAdd">+ another piece</button></div></div>' +
+    '<fieldset><legend>Can the game still be played?</legend><div class="row" style="gap:18px">' +
+      '<label class="check"><input type="radio" name="' + prefix + 'pl" value="yes"' + (r.playable === true ? ' checked' : '') + '> Yes, keep lending it (guests get a heads-up)</label>' +
+      '<label class="check"><input type="radio" name="' + prefix + 'pl" value="no"' + (r.playable === false ? ' checked' : '') + '> No, set it aside</label></div></fieldset>' +
+    '<label>Anything else (where it was found, the box, a spill)<input data-rep="detail" maxlength="300" autocomplete="off" value="' + esc(r.detail) + '"></label></div>';
+}
+function readReport() {
+  var r = S.ui.rep;
+  return { kind: r.kind, pieces: r.rows.filter(function (p) { return p.what.trim(); }).map(function (p) { return { what: p.what.trim(), qty: Number(p.qty) || 1 }; }), detail: r.detail.trim(), playable: r.playable };
+}
+function reportProblem(rep) {
+  if (!rep.pieces.length && !rep.detail) return 'Say what is missing or damaged.';
+  if (rep.playable !== true && rep.playable !== false) return 'Say whether the game can still be played.';
+  return '';
+}
+function summaryOf(rep) {
+  var parts = rep.pieces.map(function (p) { return (p.qty > 1 ? p.qty + ' × ' : '') + p.what; }).join(', ');
+  return (rep.kind === 'Damaged' ? 'Damaged: ' : rep.kind === 'Both' ? 'Missing/damaged: ' : 'Missing: ') + (parts || rep.detail);
+}
+
+function outRow(o) {
+  var inline = '';
+  if (S.ui.checkin === o.id) {
+    var no = S.ui.ciNo;
+    inline = '<form class="inline stack" id="ciForm" data-id="' + esc(o.id) + '"><fieldset><legend>Are all the pieces back?</legend><div class="row" style="gap:18px">' +
+      '<label class="check"><input type="radio" name="pc" value="yes"' + (no === false ? ' checked' : '') + ' data-act="ciYes"> Yes, complete</label>' +
+      '<label class="check"><input type="radio" name="pc" value="no"' + (no ? ' checked' : '') + ' data-act="ciNo"> No, something is missing or damaged</label></div></fieldset>' +
+      (no ? reportForm('ci') : '') +
+      '<div class="row"><button class="btn" type="submit">' + (no ? 'Check in and report' : 'Check in') + '</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+  } else if (S.ui.void === o.id) {
+    inline = '<form class="inline stack" id="voidForm" data-id="' + esc(o.id) + '"><label for="vReason">Why undo this checkout? It stays in the log.<input id="vReason" maxlength="200" required autocomplete="off"></label>' +
+      '<div class="row"><button class="btn danger" type="submit">Undo checkout</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+  }
+  var g = gameById(o.gameId);
+  return '<div class="item' + (o.overdue ? ' over' : '') + '"><span class="table-pill"><span>Table</span><b>' + esc(o.table) + '</b></span>' +
+    '<div class="main"><p class="title">' + esc(o.title) + ' <span class="muted small" style="font-weight:400">' + esc(o.gameId) + '</span></p>' +
+    '<p>' + esc(o.guest) + (o.idHeld ? ' · <span class="muted">ID held</span>' : ' · <span class="chip warn">No ID held</span>') + '</p>' +
+    '<p class="muted small">Out ' + time(o.outAt) + ' by ' + esc(o.outBy) + ' · ' + mins(o.minutes) + (o.overdue ? ' · <b style="color:var(--bad)">overdue</b>' : '') + '</p>' +
+    (g && g.issue ? '<p class="small" style="color:var(--warn);font-weight:700">Went out with a known problem: ' + esc(g.issue.summary) + '</p>' : '') + '</div>' +
+    (o.id === 'pending' ? '<span class="muted small">Saving…</span>' :
+    '<div class="row"><button class="btn small go" data-act="checkin" data-id="' + esc(o.id) + '">Check in</button>' +
+    (lvl() >= 2 ? '<button class="btn ghost small" data-act="void" data-id="' + esc(o.id) + '">Undo</button>' : '') + '</div>') + inline + '</div>';
+}
+
+function matchGames(q) {
+  q = q.trim().toLowerCase();
+  if (!q) return [];
+  return S.data.games.filter(function (g) { return g.status !== 'Retired' && (g.title.toLowerCase().indexOf(q) > -1 || g.id.toLowerCase().indexOf(q) > -1) && (S.view !== 'checkout' || g.id.toLowerCase() === q || fitsFilters(g)); })
+    .sort(function (a, b) { return (a.status === 'Available' ? 0 : 1) - (b.status === 'Available' ? 0 : 1) || a.title.localeCompare(b.title) || a.id.localeCompare(b.id); }).slice(0, 8);
+}
+function renderResults() {
+  var box = $('results'); if (!box) return;
+  var q = (S.ui.q || '').trim();
+  if (!q) { box.innerHTML = ''; return; }
+  var list = matchGames(q);
+  if (!list.length) { box.innerHTML = '<p class="muted">No game matches "' + esc(q) + '".</p>'; return; }
+  box.innerHTML = list.map(function (g) {
+    var out = S.data.open.filter(function (o) { return o.gameId === g.id; })[0];
+    var action = g.status === 'Available' ? '<button class="btn small go" data-act="select" data-id="' + esc(g.id) + '">Check out</button>'
+      : g.status === 'Out' && out ? '<span class="muted small">Table ' + esc(out.table) + ' since ' + time(out.outAt) + '</span>'
+      : '<span class="muted small">' + esc(g.issue ? g.issue.summary : g.notes || 'Not available') + '</span>';
+    return '<div class="item"><div class="main"><p class="title">' + esc(g.title) + '</p><p class="muted small">' + esc(g.id) + ' · ' + g.minP + '–' + g.maxP + ' players · ' + g.minutes + ' min · shelf ' + esc(g.shelf) + '</p>' +
+      (g.issue && g.status === 'Available' ? '<p class="small" style="color:var(--warn);font-weight:700">' + esc(g.issue.summary) + ' · still playable</p>' : '') + '</div>' +
+      '<span class="chip ' + esc(g.status) + '">' + esc(g.status === 'Repair' ? 'Set aside' : g.status) + '</span>' + action + '</div>';
+  }).join('');
+}
+
+/* ---------- library and problems ---------- */
+function viewLibrary() {
+  var probs = S.data.issues.filter(openIssue).length;
+  var head = '<div class="spread"><h2>' + (S.libTab === 'problems' ? 'Missing pieces and damage' : 'Game library') + '</h2>' +
+    seg('Library section', [['games', 'Games', 'libTab'], ['problems', 'Problems' + (probs ? ' (' + probs + ')' : ''), 'libTab']], S.libTab) + '</div>';
+  if (S.libTab === 'problems') return '<div class="stack">' + head + viewProblems() + '</div>';
+  var f = S.ui.lib || { q: '', players: '', time: '', status: '' };
+  S.ui.lib = f;
+  var c = { Available: 0, Out: 0, Repair: 0, Retired: 0 };
+  S.data.games.forEach(function (g) { c[g.status]++; });
+  return '<div class="stack">' + head + '<div class="row" style="gap:6px"><span class="chip Available">' + c.Available + ' available</span><span class="chip Out">' + c.Out + ' out</span><span class="chip Repair">' + c.Repair + ' set aside</span></div>' +
+    '<div class="card row">' +
+    '<label for="lq" style="flex:2 1 200px">Search<input id="lq" value="' + esc(f.q) + '" autocomplete="off" placeholder="Title or ID"></label>' +
+    '<label for="lp" style="flex:1 1 120px">Group size<input id="lp" type="number" min="1" max="30" value="' + esc(f.players) + '" placeholder="e.g. 6"></label>' +
+    '<label for="lt" style="flex:1 1 150px">Play time<select id="lt"><option value="">Any</option><option value="20"' + (f.time === '20' ? ' selected' : '') + '>20 min or less</option><option value="45"' + (f.time === '45' ? ' selected' : '') + '>45 min or less</option><option value="90"' + (f.time === '90' ? ' selected' : '') + '>90 min or less</option></select></label>' +
+    '<label for="ls" style="flex:1 1 150px">Status<select id="ls"><option value="">All</option>' + [['Available', 'Available'], ['Out', 'Out'], ['Repair', 'Set aside'], ['Retired', 'Retired'], ['Problem', 'Has a problem']].map(function (s) { return '<option value="' + s[0] + '"' + (f.status === s[0] ? ' selected' : '') + '>' + s[1] + '</option>'; }).join('') + '</select></label></div>' +
+    '<div id="libRows" class="list"></div></div>';
+}
+
+function renderLibraryRows() {
+  var f = S.ui.lib, n = Number(f.players);
+  var rows = S.data.games.filter(function (g) {
+    return (!f.q || (g.title + ' ' + g.id).toLowerCase().indexOf(f.q.toLowerCase()) > -1) &&
+      (!f.players || (n >= g.minP && n <= g.maxP)) && (!f.time || g.minutes <= Number(f.time)) &&
+      (!f.status || (f.status === 'Problem' ? !!g.issue : g.status === f.status));
+  }).sort(function (a, b) { return a.title.localeCompare(b.title) || a.id.localeCompare(b.id); });
+  $('libRows').innerHTML = rows.length ? '<p class="muted small">' + rows.length + ' copies</p>' + rows.map(function (g) {
+    var inline = '';
+    if (S.ui.report === g.id) inline = '<form class="inline stack" id="repForm" data-id="' + esc(g.id) + '">' + reportForm('lib') +
+      '<div class="row"><button class="btn danger" type="submit">Report problem</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+    if (S.ui.clear === g.id) inline = '<form class="inline stack" id="clearForm" data-id="' + esc(g.id) + '"><label for="cNote">What was done (optional)<input id="cNote" maxlength="300" autocomplete="off"></label><div class="row"><button class="btn" type="submit" data-mode="clear">Back on the shelf</button><button class="btn danger" type="submit" data-mode="retire">Retire it</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+    var acts = '';
+    if (g.issue) acts = '<button class="btn small" data-act="viewIssue" data-id="' + esc(g.issue.id) + '">See problem</button>';
+    else if (g.status === 'Available') acts = '<button class="btn ghost small" data-act="report" data-id="' + esc(g.id) + '">Report a problem</button>';
+    else if (g.status === 'Repair' && lvl() >= 2) acts = '<button class="btn small" data-act="clear" data-id="' + esc(g.id) + '">Clear repair</button>';
+    return '<div class="item"><div class="main"><p class="title">' + esc(g.title) + ' <span class="muted small" style="font-weight:400">' + esc(g.id) + '</span></p><p class="muted small">' + g.minP + '–' + g.maxP + ' players · ' + g.minutes + ' min · shelf ' + esc(g.shelf) + ' · checked out ' + g.times + ' times' + (g.last ? ', last ' + ago(g.last) : '') + '</p>' +
+      (g.issue ? '<p class="small" style="color:' + (g.issue.playable ? 'var(--warn)' : 'var(--bad)') + ';font-weight:700">' + esc(g.issue.summary) + ' · ' + esc(g.issue.status) + (g.issue.playable ? ' · still playable' : '') + '</p>' : g.notes ? '<p class="muted small">' + esc(g.notes) + '</p>' : '') + '</div>' +
+      '<span class="chip ' + esc(g.status) + '">' + esc(g.status === 'Repair' ? 'Set aside' : g.status) + '</span>' + acts + inline + '</div>';
+  }).join('') : '<p class="muted">No games match.</p>';
+}
+
+function issueCard(x) {
+  var g = gameById(x.gameId), o = x.orderId ? S.data.orders.filter(function (y) { return y.id === x.orderId; })[0] : null;
+  var age = Math.max(0, Math.round((Date.now() - Date.parse(x.reportedAt)) / 86400000));
+  var open = openIssue(x), act = S.ui.issueAct && S.ui.issueAct.id === x.id ? S.ui.issueAct.a : '';
+  var pieces = x.pieces.length ? '<ul style="margin:0;padding-left:20px">' + x.pieces.map(function (p) { return '<li><b>' + p.qty + '</b> × ' + esc(p.what) + '</li>'; }).join('') + '</ul>' : '';
+  var where = x.checkoutId ? 'Came back from <b>table ' + esc(x.table) + '</b> (' + esc(x.guest) + '), checked out by ' + esc(x.outBy || 'staff') + (x.outAt ? ' at ' + time(x.outAt) + ' on ' + new Date(x.outAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: TZ }) : '') : 'Found on the shelf, not tied to a checkout';
+  var hist = '<ul class="timeline">' + x.history.map(function (h) { return '<li><p class="small"><b>' + esc(h.action) + '</b> · ' + esc(first(h.staff)) + ' · ' + stamp(h.t) + '</p>' + (h.note ? '<p class="small muted">' + esc(h.note) + '</p>' : '') + '</li>'; }).join('') + '</ul>';
+  var buttons = '';
+  if (open) {
+    var b = function (a, label, cls) { return '<button class="btn small ' + (cls || 'ghost') + '" data-act="issueAct" data-a="' + a + '" data-id="' + esc(x.id) + '">' + label + '</button>'; };
+    buttons = '<div class="row" style="gap:8px">' + b('found', 'Found it', 'ok') + (x.status !== 'Searching' ? b('searching', 'Searching') : '') + b('note', 'Add update') +
+      (lvl() >= 2 ? b('fixed', 'Fixed') + b('substitute', 'Use a substitute') + (x.status !== 'Part ordered' && x.status !== 'Replacement ordered' ? b('orderPart', 'Order part') : '') +
+        b('playable', x.playable ? 'Set it aside' : 'Mark playable') + (x.status !== 'Replacement ordered' ? b('retire', 'Retire or replace', 'danger') : '') : '') + '</div>';
+  }
+  var form = '';
+  if (act) {
+    var g2 = g || {};
+    var fields = {
+      found: '<label>Where were they? (optional)<input id="iaNote" maxlength="300" autocomplete="off" placeholder="e.g. under table 6"></label>',
+      searching: '<label>Where are you looking? (optional)<input id="iaNote" maxlength="300" autocomplete="off" placeholder="e.g. lost and found, league bin"></label>',
+      note: '<label>Update<input id="iaNote" maxlength="300" required autocomplete="off" placeholder="e.g. emailed the publisher"></label>',
+      fixed: '<div class="row"><label style="flex:2 1 240px">What was done<input id="iaNote" maxlength="300" autocomplete="off" placeholder="e.g. replaced from the parts kit"></label><label style="flex:1 1 120px">Cost ($, optional)<input id="iaCost" type="number" step="0.01" min="0"></label></div>',
+      substitute: '<div class="row"><label style="flex:2 1 240px">What are you using instead?<input id="iaNote" maxlength="300" required autocomplete="off" placeholder="e.g. 2 roads from the spare Catan set"></label><label style="flex:1 1 120px">Cost ($, optional)<input id="iaCost" type="number" step="0.01" min="0"></label></div>',
+      orderPart: '<div class="row"><label style="flex:2 1 240px">What to order<input id="iaWhat" maxlength="120" required autocomplete="off" value="' + esc(x.pieces.map(function (p) { return p.qty + ' ' + p.what; }).join(', ')) + '"></label>' +
+        '<label style="flex:2 1 200px">From<input id="iaVendor" maxlength="60" required autocomplete="off" list="vendorList" placeholder="Publisher parts service or distributor"></label>' +
+        '<label style="flex:1 1 110px">Cost ($)<input id="iaCost" type="number" step="0.01" min="0"></label><label style="flex:1 1 150px">Expected<input id="iaExp" type="date" value="' + addDays(todayKey(), 7) + '"></label></div>' +
+        '<p class="muted small">This creates an order. When it arrives, whoever receives it marks the part in, and this report moves to "Part arrived".</p>',
+      playable: '<label>Why? (optional)<input id="iaNote" maxlength="300" autocomplete="off"></label>',
+      retire: '<label>Why retire it?<input id="iaNote" maxlength="300" autocomplete="off" placeholder="e.g. too many pieces gone to fix"></label>' +
+        '<label class="check"><input type="checkbox" id="iaReorder" checked data-act="toggleReorder"> Order a new copy to replace it</label>' +
+        '<div class="row" id="iaReorderBox"><label style="flex:2 1 200px">From<input id="iaVendor" maxlength="60" autocomplete="off" list="vendorList" value="Alliance Game Distributors"></label>' +
+        '<label style="flex:1 1 120px">Cost ($)<input id="iaCost" type="number" step="0.01" min="0" value="' + esc(g2.value || '') + '"></label><label style="flex:1 1 150px">Expected<input id="iaExp" type="date" value="' + addDays(todayKey(), 5) + '"></label></div>' +
+        '<p class="muted small">When the new copy is received it gets its own ID and goes straight onto the shelf.</p>'
+    }[act];
+    var label = { found: 'Close: pieces found', searching: 'Mark searching', note: 'Add update', fixed: 'Close: fixed', substitute: 'Close: substitute in place', orderPart: 'Place part order', playable: x.playable ? 'Set it aside' : 'Mark playable', retire: 'Retire' }[act];
+    form = '<form class="panel stack" id="iaForm" data-id="' + esc(x.id) + '" data-a="' + act + '">' + fields + '<div class="row"><button class="btn" type="submit">' + label + '</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+  }
+  return '<div class="card stack" id="issue-' + esc(x.id) + '" style="gap:12px' + (open && !x.playable ? ';border-left:5px solid var(--bad)' : open ? ';border-left:5px solid #F0C77A' : '') + '">' +
+    '<div class="spread"><div><h3>' + esc(x.title) + ' <span class="muted small" style="font-family:var(--body);font-weight:400">' + esc(x.gameId) + ' · shelf ' + esc(g ? g.shelf : '') + ' · ' + esc(x.id) + '</span></h3>' +
+      '<p class="small muted">Reported by ' + esc(x.reportedBy) + ' · ' + stamp(x.reportedAt) + (open ? ' · open ' + (age ? age + (age === 1 ? ' day' : ' days') : 'today') : '') + '</p></div>' +
+      '<div class="row" style="gap:6px">' + (open ? '<span class="chip ' + (x.playable ? 'warn' : 'bad') + '">' + (x.playable ? 'Still playable' : 'Set aside') + '</span><span class="chip info">' + esc(x.status) + '</span>' : '<span class="chip ok">' + esc(x.resolution) + '</span>') + '</div></div>' +
+    '<div class="grid" style="gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))"><div class="stack" style="gap:6px"><p><b>' + esc(x.kind === 'Damaged' ? 'Damaged' : x.kind === 'Both' ? 'Missing and damaged' : 'Missing') + '</b></p>' + pieces + (x.detail ? '<p class="small">' + esc(x.detail) + '</p>' : '') + '</div>' +
+      '<div class="stack" style="gap:6px"><p class="small">' + where + '</p>' + (o ? '<p class="small">Order <b>' + esc(o.id) + '</b>: ' + esc(o.item) + ' from ' + esc(o.vendor) + ' · <span class="chip ' + (o.status === 'Received' ? 'ok' : isLate(o) ? 'bad' : 'info') + '">' + (o.status === 'Received' ? 'Arrived' : esc(dueText(o.expected))) + '</span></p>' : '') +
+        (g ? '<p class="small muted">Replacement value ' + money(g.value) + ' · checked out ' + g.times + ' times</p>' : '') + '</div></div>' +
+    '<details' + (S.ui.openHist === x.id ? ' open' : '') + '><summary>History (' + x.history.length + ')</summary><div style="padding-top:10px">' + hist + '</div></details>' +
+    buttons + form + '</div>';
+}
+
+function viewProblems() {
+  var open = S.data.issues.filter(openIssue).sort(function (a, b) { return (a.playable - b.playable) || a.reportedAt.localeCompare(b.reportedAt); });
+  var done = S.data.issues.filter(function (x) { return !openIssue(x); }).sort(function (a, b) { return b.resolvedAt.localeCompare(a.resolvedAt); });
+  var how = '<p class="muted small">Staff can report a problem at check-in or from a game in the library, mark that they are searching, and close it when pieces turn up. Shift leads and owners can also fix it, use a substitute, order a part or retire and replace the game.</p>';
+  return how + '<datalist id="vendorList">' + (S.data.vendors || []).map(function (v) { return '<option value="' + esc(v) + '">'; }).join('') + '</datalist>' +
+    (open.length ? open.map(issueCard).join('') : '<div class="card"><p class="muted">No open problems. Every game is complete.</p></div>') +
+    (done.length ? '<details' + (S.ui.showDone ? ' open' : '') + ' data-act="toggleDone"><summary>Closed in the last two weeks (' + done.length + ')</summary><div class="stack" style="padding-top:12px">' + done.map(issueCard).join('') + '</div></details>' : '');
+}
+
+/* ---------- inventory and orders ---------- */
+function itemById(id) { return S.data.items.filter(function (i) { return i.id === id; })[0]; }
+function viewInventory() {
+  var d = S.data, open = d.orders.filter(openOrder), c = counts();
+  var head = '<div class="spread"><h2>' + (S.invTab === 'orders' ? 'Orders and deliveries' : 'Inventory') + '</h2>' +
+    seg('Inventory section', [['stock', 'Stock' + (c.reorder ? ' (' + c.reorder + ' to order)' : ''), 'invTab'], ['orders', 'Orders' + (open.length ? ' (' + open.length + ' open)' : ''), 'invTab']], S.invTab) + '</div>';
+  return '<div class="stack">' + head + (S.invTab === 'orders' ? viewOrders() : viewStock()) + '</div>';
+}
+
+function statusChip(i) {
+  if (i.onOrder > 0) {
+    var o = S.data.orders.filter(function (x) { return openOrder(x) && x.itemId === i.id; })[0];
+    return '<span class="chip ' + (o && isLate(o) ? 'bad' : 'info') + '">On order: ' + qty(i.onOrder) + ' ' + esc(i.unit) + ', ' + dueText(i.due) + '</span>' +
+      (o ? '<br><span class="muted small">' + esc(first(o.orderedBy)) + ' ordered ' + ago(o.orderedAt) + (o.status === 'Partly received' ? ' · ' + qty(o.received) + ' came so far' : '') + '</span>' : '');
+  }
+  return i.low ? '<span class="chip bad">Reorder</span>' : '<span class="chip ok">OK</span>';
+}
+
+function viewStock() {
+  var cats = ['Beer', 'Food', 'Supplies', 'Packages'];
+  var f = S.ui.cat || '';
+  var items = S.data.items.filter(function (i) { return !f || i.category === f; }).sort(function (a, b) { return (b.needsOrder - a.needsOrder) || ((b.onOrder > 0) - (a.onOrder > 0)) || cats.indexOf(a.category) - cats.indexOf(b.category) || a.name.localeCompare(b.name); });
+  var rows = items.map(function (i) {
+    var form = '';
+    if (S.ui.inv && S.ui.inv.id === i.id) form = '<tr><td colspan="6">' + stockForm(i, S.ui.inv.type) + '</td></tr>';
+    var pct = i.par ? Math.min(100, Math.round(i.onHand / i.par * 100)) : 0;
+    var openO = S.data.orders.filter(function (o) { return openOrder(o) && o.itemId === i.id; })[0];
+    var btns = '<button class="btn ghost small" data-act="waste" data-id="' + esc(i.id) + '">Waste</button>' +
+      (openO ? '<button class="btn small go" data-act="recv" data-id="' + esc(openO.id) + '">Receive</button>' : lvl() >= 2 ? '<button class="btn ghost small" data-act="adhoc" data-id="' + esc(i.id) + '" title="Stock arrived with no order on file">Receive</button>' : '') +
+      (lvl() >= 2 && !openO ? '<button class="btn small" data-act="order1" data-id="' + esc(i.id) + '">Order</button>' : '');
+    var recvForm = openO && S.ui.recv === openO.id ? '<tr><td colspan="6">' + receiveForm(openO) + '</td></tr>' : '';
+    return '<tr><td><b>' + esc(i.name) + '</b><br><span class="muted small">' + esc(i.category) + ' · ' + esc(i.vendor) + '</span></td>' +
+      '<td class="num"><b>' + qty(i.onHand) + '</b> <span class="muted">' + esc(i.unit) + '</span><div class="meter"><i style="width:' + pct + '%;background:' + (i.needsOrder ? 'var(--bad)' : i.low ? '#F0C77A' : '#9FD3B1') + '"></i></div></td>' +
+      '<td class="num">' + qty(i.par) + '</td><td class="num">' + (i.reorderPoint === null ? '—' : qty(i.reorderPoint)) + '</td>' +
+      '<td>' + statusChip(i) + '</td>' +
+      '<td><div class="row" style="justify-content:flex-end;flex-wrap:nowrap;gap:6px">' + btns + '</div></td></tr>' + form + recvForm;
+  }).join('');
+  var segs = seg('Category', [''].concat(cats).map(function (c) { return [c, c || 'All', 'cat']; }), f);
+  return segs + '<div class="card tablebox"><table><thead><tr><th>Item</th><th class="num">On hand</th><th class="num">Par</th><th class="num">Reorder at</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+
+function stockForm(i, type) {
+  var w = type === 'waste';
+  if (type === 'order1') return orderForm([i], i.vendor, 'order1Form');
+  return '<form class="panel row" id="invForm" data-id="' + esc(i.id) + '" data-type="' + type + '">' +
+    '<label for="iq" style="flex:0 1 170px">' + (w ? 'Quantity wasted' : 'Quantity received') + ' (' + esc(i.unit) + ')<input id="iq" type="number" step="0.01" min="0.01" required></label>' +
+    (w ? '<label for="ir" style="flex:1 1 220px">Reason<select id="ir"><option>Spill</option><option>Broken</option><option>Kicked or foamed keg</option><option>Expired</option><option>Comped</option><option>Other</option></select></label>'
+       : '<label for="ic" style="flex:0 1 170px">Unit cost, if changed<input id="ic" type="number" step="0.01" min="0" placeholder="' + i.cost + '"></label><label for="in" style="flex:1 1 220px">Note (invoice #, why there was no order)<input id="in" maxlength="200" autocomplete="off"></label>') +
+    '<button class="btn" type="submit">' + (w ? 'Log waste' : 'Add to stock') + '</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></form>';
+}
+
+function receiveForm(o) {
+  var part = o.kind !== 'stock';
+  return '<form class="panel stack" id="recvForm" data-id="' + esc(o.id) + '"><p><b>Receive ' + esc(o.item) + '</b> <span class="muted">· ' + esc(o.id) + (o.po ? ' / ' + esc(o.po) : '') + ' from ' + esc(o.vendor) + '</span></p>' +
+    (part ? '<p class="small muted">' + (o.kind === 'game' ? 'The new copy gets its own game ID and goes on shelf ' + esc(o.game ? o.game.shelf : '') + '.' : 'The problem report moves to "Part arrived" so a shift lead can put the piece in and close it.') + '</p>' :
+    '<div class="row"><label style="flex:0 1 190px">How many came? (' + esc(o.unit) + ')<input id="rq" type="number" step="0.01" min="0.01" required value="' + qty(o.remaining) + '" data-remaining="' + o.remaining + '"></label>' +
+    (lvl() >= 2 ? '<label style="flex:0 1 170px">Unit cost, if changed<input id="rc" type="number" step="0.01" min="0" placeholder="' + o.unitCost + '"></label>' : '') +
+    '<label style="flex:1 1 220px">Note (invoice #, damage)<input id="rn" maxlength="200" autocomplete="off"></label></div>' +
+    '<label class="check" id="shortBox" hidden><input type="checkbox" id="rshort"> Close the order anyway; the rest is not coming</label>' +
+    '<p class="muted small">Ordered ' + qty(o.qty) + ', received so far ' + qty(o.received) + '. If less came, the order stays open for the rest and the owners see it as a short delivery.</p>') +
+    (part ? '<label>Note (optional)<input id="rn" maxlength="200" autocomplete="off"></label>' : '') +
+    '<div class="row"><button class="btn" type="submit">Mark received</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+}
+
+function orderForm(items, vendor, id) {
+  var lines = items.map(function (i) {
+    return '<tr><td><label class="check" style="font-weight:700"><input type="checkbox" data-ol="' + esc(i.id) + '" checked> ' + esc(i.name) + '</label><span class="muted small">' + qty(i.onHand) + ' ' + esc(i.unit) + ' on hand · par ' + qty(i.par) + '</span></td>' +
+      '<td><input type="number" step="0.01" min="0.01" style="width:110px" data-oq="' + esc(i.id) + '" value="' + qty(Math.max(1, i.suggest)) + '" aria-label="Quantity of ' + esc(i.name) + '"> <span class="muted small">' + esc(i.unit) + '</span></td>' +
+      '<td class="num">' + money2(i.cost) + '</td></tr>';
+  }).join('');
+  return '<form class="panel stack" id="' + id + '" data-vendor="' + esc(vendor) + '"><p><b>Order from ' + esc(vendor || 'vendor') + '</b></p>' +
+    '<div class="tablebox"><table><thead><tr><th>Item</th><th>Quantity</th><th class="num">Unit cost</th></tr></thead><tbody>' + lines + '</tbody></table></div>' +
+    '<div class="row"><label style="flex:0 1 180px">Expected delivery<input id="oExp" type="date" required value="' + addDays(todayKey(), 3) + '"></label>' +
+    '<label style="flex:1 1 240px">Note (order number, who you spoke to)<input id="oNote" maxlength="200" autocomplete="off"></label></div>' +
+    '<p class="muted small">Placing the order does not call the vendor. Send it as usual; this records it so everyone sees it is on the way and nobody orders twice.</p>' +
+    '<div class="row"><button class="btn" type="submit">Record order</button><button class="btn ghost" type="button" data-act="cancel">Cancel</button></div></form>';
+}
+
+function orderRow(o) {
+  var late = openOrder(o) && isLate(o);
+  var inline = S.ui.recv === o.id ? receiveForm(o) : '';
+  if (S.ui.orderEdit === o.id) inline = '<form class="panel stack" id="oeForm" data-id="' + esc(o.id) + '"><div class="row"><label style="flex:0 1 180px">New expected date<input id="oeExp" type="date" value="' + esc(o.expected) + '"></label>' +
+    '<label style="flex:1 1 240px">Note or cancel reason<input id="oeNote" maxlength="200" autocomplete="off" placeholder="e.g. vendor says Thursday"></label></div>' +
+    '<div class="row"><button class="btn" type="submit" data-mode="update">Save</button><button class="btn danger" type="submit" data-mode="cancel">Cancel order</button><button class="btn ghost" type="button" data-act="cancel">Close</button></div></form>';
+  var kind = o.kind === 'part' ? '<span class="chip info">Part</span> ' : o.kind === 'game' ? '<span class="chip info">New game</span> ' : '';
+  var status = openOrder(o) ? '<span class="chip ' + (late ? 'bad' : o.expected === todayKey() ? 'warn' : 'info') + '">' + dueText(o.expected) + '</span>' :
+    '<span class="chip ' + (o.status === 'Cancelled' ? 'mute' : o.closeNote && /short/i.test(o.closeNote) ? 'warn' : 'ok') + '">' + esc(o.status) + '</span>';
+  var rec = o.receipts && o.receipts.length ? o.receipts.map(function (r) { return qty(r.qty) + ' by ' + esc(first(r.staff)) + ' ' + ago(r.t) + (r.note ? ' (' + esc(r.note) + ')' : ''); }).join('; ') : '';
+  return '<div class="item' + (late ? ' late' : '') + '"><div class="main"><p class="title">' + kind + esc(o.item) + '</p>' +
+    '<p>' + (o.kind === 'stock' ? '<b>' + qty(o.qty) + ' ' + esc(o.unit) + '</b>' + (o.received ? ' · ' + qty(o.received) + ' received' + (openOrder(o) ? ', <b>' + qty(o.remaining) + ' still to come</b>' : '') : '') : '1 ' + esc(o.unit)) + ' · ' + esc(o.vendor) + ' · ' + money2(o.qty * o.unitCost) + '</p>' +
+    '<p class="muted small">' + esc(o.id) + (o.po ? ' / ' + esc(o.po) : '') + ' · ordered by ' + esc(o.orderedBy) + ' ' + ago(o.orderedAt) + (o.note ? ' · ' + esc(o.note) : '') + '</p>' +
+    (rec ? '<p class="muted small">Received: ' + rec + '</p>' : '') + (o.closeNote ? '<p class="small" style="color:var(--warn);font-weight:700">' + esc(o.closeNote) + '</p>' : '') + '</div>' +
+    status + (openOrder(o) ? '<div class="row" style="gap:6px"><button class="btn small go" data-act="recv" data-id="' + esc(o.id) + '">Receive</button>' + (lvl() >= 2 ? '<button class="btn ghost small" data-act="orderEdit" data-id="' + esc(o.id) + '">Change</button>' : '') + '</div>' : '') +
+    (inline ? '<div class="inline">' + inline + '</div>' : '') + '</div>';
+}
+
+function viewOrders() {
+  var d = S.data;
+  var open = d.orders.filter(openOrder).sort(function (a, b) { return (a.expected || '9999') < (b.expected || '9999') ? -1 : (a.expected || '9999') > (b.expected || '9999') ? 1 : a.vendor.localeCompare(b.vendor); });
+  var done = d.orders.filter(function (o) { return !openOrder(o); }).sort(function (a, b) { return (b.closedAt || '').localeCompare(a.closedAt || ''); });
+  var needs = d.items.filter(function (i) { return i.needsOrder; });
+  var byV = {}; needs.forEach(function (i) { (byV[i.vendor || 'No vendor set'] = byV[i.vendor || 'No vendor set'] || []).push(i); });
+  var needCard = '';
+  if (lvl() >= 2) {
+    needCard = '<div class="card stack"><div class="spread"><h3>Needs ordering</h3><span class="muted small">At or below the reorder point with nothing on order</span></div>' +
+      (needs.length ? Object.keys(byV).sort().map(function (v) {
+        var est = byV[v].reduce(function (s, i) { return s + Math.max(1, i.suggest) * i.cost; }, 0);
+        return S.ui.ord === v ? orderForm(byV[v], v, 'orderForm') :
+          '<div class="spread"><div><b>' + esc(v) + '</b><p class="muted small">' + byV[v].map(function (i) { return esc(i.name) + ' (' + qty(i.onHand) + ' left)'; }).join(' · ') + '</p></div>' +
+          '<span class="row" style="gap:10px;align-items:center"><span class="muted small">≈ ' + money(est) + '</span><button class="btn small" data-act="ord" data-val="' + esc(v) + '">Order ' + byV[v].length + (byV[v].length === 1 ? ' item' : ' items') + '</button></span></div>';
+      }).join('<hr class="soft">') : '<p class="muted">Nothing needs ordering. Items on order show on the left until they arrive.</p>') + '</div>';
+  } else if (needs.length) {
+    needCard = '<div class="card stack"><h3>Running low</h3><p class="muted small">Tell a shift lead; they record the order so it shows here.</p>' + needs.map(function (i) { return '<div class="spread small"><span>' + esc(i.name) + '</span><span class="muted">' + qty(i.onHand) + ' ' + esc(i.unit) + ' left</span></div>'; }).join('') + '</div>';
+  }
+  var groups = {};
+  open.forEach(function (o) { var k = isLate(o) ? 'Late' : o.expected === todayKey() ? 'Due today' : o.expected === addDays(todayKey(), 1) ? 'Due tomorrow' : 'Later'; (groups[k] = groups[k] || []).push(o); });
+  var arriving = ['Late', 'Due today', 'Due tomorrow', 'Later'].filter(function (k) { return groups[k]; }).map(function (k) {
+    return '<p class="muted small" style="font-weight:700;text-transform:uppercase;letter-spacing:0.06em;margin-top:6px">' + k + ' (' + groups[k].length + ')</p><div class="list">' + groups[k].map(orderRow).join('') + '</div>';
+  }).join('');
+  return '<p class="muted small">Whoever is on shift receives deliveries here, against the order. Shift leads and owners record orders, change dates and cancel. Every device updates within a few seconds.</p>' +
+    '<div class="cols"><div class="stack"><h3>On the way (' + open.length + ')</h3>' + (open.length ? arriving : '<div class="card"><p class="muted">Nothing on order.</p></div>') +
+      (lvl() >= 2 ? '<p class="muted small">Stock that shows up with no order on file: use Receive on the Stock tab.</p>' : '') + '</div>' +
+    '<div class="stack">' + needCard +
+      '<div class="card stack"><div class="spread"><h3>Received or closed this week</h3><span class="muted small">' + done.length + '</span></div>' + (done.length ? '<div class="tablebox"><table><thead><tr><th>Item</th><th class="num">Got</th><th>When</th></tr></thead><tbody>' +
+        done.slice(0, S.ui.allDone ? 200 : 8).map(function (o) {
+          var shortish = o.closeNote && /short/i.test(o.closeNote);
+          return '<tr><td><b>' + esc(o.item) + '</b><br><span class="muted small">' + esc(o.vendor) + ' · ' + esc(o.id) + (o.closeNote ? ' · <span style="color:var(--warn);font-weight:700">' + esc(o.closeNote) + '</span>' : '') + '</span></td>' +
+            '<td class="num">' + (o.status === 'Cancelled' ? '<span class="chip mute">Cancelled</span>' : '<span class="chip ' + (shortish ? 'warn' : 'ok') + '">' + qty(o.received) + ' of ' + qty(o.qty) + '</span>') + '</td>' +
+            '<td class="small muted" style="white-space:nowrap">' + (o.receipts && o.receipts.length ? esc(first(o.receipts[o.receipts.length - 1].staff)) + ', ' : '') + ago(o.closedAt || o.orderedAt) + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + (done.length > 8 && !S.ui.allDone ? '<button class="btn ghost small" data-act="allDone" style="align-self:flex-start">Show all ' + done.length + '</button>' : '') : '<p class="muted">Nothing yet.</p>') + '</div></div></div>';
+}
+
+/* ---------- count ---------- */
+function viewCount() {
+  var rows = S.data.items.slice().sort(function (a, b) { return a.category.localeCompare(b.category) || a.name.localeCompare(b.name); }).map(function (i) {
+    return '<tr><td><b>' + esc(i.name) + '</b><br><span class="muted small">' + esc(i.category) + (i.onOrder ? ' · ' + qty(i.onOrder) + ' on order' : '') + '</span></td><td class="num">' + qty(i.onHand) + ' ' + esc(i.unit) + '</td>' +
+      '<td><input type="number" step="0.01" min="0" style="width:130px" data-count="' + esc(i.id) + '" data-on="' + i.onHand + '" data-cost="' + i.cost + '" aria-label="Counted ' + esc(i.name) + '"></td><td class="num" id="var_' + esc(i.id) + '"></td></tr>';
+  }).join('');
+  return '<div class="stack"><div class="spread"><h2>Count</h2><span class="muted">Count what is physically there. Blank lines are skipped.</span></div>' +
+    '<div class="card tablebox"><table><thead><tr><th>Item</th><th class="num">System says</th><th>Counted</th><th class="num">Variance</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+    '<div class="spread card" style="position:sticky;bottom:12px"><span class="muted" id="countSum">Nothing counted yet.</span><button class="btn" data-act="submitCount">Submit count</button></div></div>';
+}
+function updateVariance(input) {
+  var cell = $('var_' + input.dataset.count);
+  if (input.value === '') cell.textContent = '';
+  else {
+    var d = Number(input.value) - Number(input.dataset.on);
+    cell.innerHTML = d === 0 ? '<span class="chip ok">Matches</span>' : '<span class="chip ' + (d < 0 ? 'bad' : 'warn') + '">' + (d > 0 ? '+' : '') + qty(d) + ' · ' + money(d * Number(input.dataset.cost)) + '</span>';
+  }
+  var total = 0, n = 0;
+  document.querySelectorAll('[data-count]').forEach(function (x) { if (x.value !== '') { n++; total += (Number(x.value) - Number(x.dataset.on)) * Number(x.dataset.cost); } });
+  $('countSum').textContent = n ? n + ' counted · net variance ' + money(total) : 'Nothing counted yet.';
+}
+
+/* ---------- reports ---------- */
+function viewReports() {
+  if (!S.reports) { loadReports(30); return '<p class="muted">Loading reports…</p>'; }
+  var r = S.reports, v = r.value;
+  var range = seg('Period', [[7, '7 days', 'range'], [30, '30 days', 'range'], [90, '90 days', 'range'], [0, 'All time', 'range']].map(function (x) { return [String(x[0]), x[1], x[2]]; }), String(r.days));
+  var catMax = Math.max.apply(null, Object.keys(v.byCategory).map(function (k) { return v.byCategory[k]; }).concat([1]));
+  var cats = Object.keys(v.byCategory).map(function (k) {
+    return '<div><div class="spread"><span>' + esc(k) + '</span><b class="num">' + money(v.byCategory[k]) + '</b></div><div class="meter" style="height:8px"><i style="height:8px;background:var(--maroon-3);width:' + Math.round(v.byCategory[k] / catMax * 100) + '%"></i></div></div>'; }).join('');
+  var vendors = Object.keys(r.reorder);
+  var reorder = vendors.length ? vendors.map(function (vn) {
+    var cost = r.reorder[vn].reduce(function (s, i) { return s + i.suggest * i.cost; }, 0);
+    return '<div class="stack" style="gap:6px"><div class="spread"><b>' + esc(vn) + '</b><span class="muted small">≈ ' + money(cost) + '</span></div>' + r.reorder[vn].map(function (i) {
+      return '<div class="spread small"><span>' + esc(i.name) + '</span><span class="muted">' + qty(i.onHand) + ' left · order ' + qty(i.suggest) + ' ' + esc(i.unit) + '</span></div>'; }).join('') + '</div>'; }).join('<hr class="soft">')
+    : '<p class="muted">Nothing needs ordering. Low items already on order are not listed.</p>';
+  var top = r.popularity.slice(0, 8), bottom = r.popularity.slice().reverse().slice(0, 8);
+  var topMax = Math.max(1, top.length ? top[0].n : 1);
+  function popTable(list, bars) { return '<div class="list" style="gap:8px">' + list.map(function (p) { return '<div><div class="spread small"><span>' + esc(p.title) + ' <span class="muted">' + esc(p.id) + '</span></span><b>' + p.n + '</b></div>' + (bars ? '<div class="meter"><i style="background:var(--rose);width:' + Math.round(p.n / topMax * 100) + '%"></i></div>' : '') + '</div>'; }).join('') + '</div>'; }
+  var o = r.orders, is = r.issues;
+  var lateList = o.late.length ? o.late.map(function (x) { return '<div class="spread small"><span><b>' + esc(x.item) + '</b> · ' + esc(x.vendor) + '</span><span class="chip bad">' + dueText(x.expected) + '</span></div>'; }).join('') : '<p class="muted small">No late deliveries.</p>';
+  var shortList = o.shorts.length ? o.shorts.map(function (x) { return '<div class="spread small"><span><b>' + esc(x.item) + '</b> · ' + esc(x.vendor) + '</span><span class="muted">' + qty(x.received) + ' of ' + qty(x.qty) + ' ' + esc(x.unit) + (x.status === 'Partly received' ? ' so far' : '') + '</span></div>'; }).join('') : '<p class="muted small">Every delivery came in full.</p>';
+  var vendorRows = o.byVendor.map(function (x) { return '<tr><td>' + esc(x.vendor) + '</td><td class="num">' + x.orders + '</td><td class="num">' + money(x.value) + '</td><td class="num">' + (x.late ? '<b style="color:var(--bad)">' + x.late + '</b>' : '0') + '</td><td class="num">' + (x.short ? '<b style="color:var(--warn)">' + x.short + '</b>' : '0') + '</td></tr>'; }).join('');
+  var res = Object.keys(is.byResolution).map(function (k) { return '<span class="chip ' + (k === 'Retired' ? 'bad' : k === 'Found' ? 'ok' : 'info') + '">' + esc(k) + ': ' + is.byResolution[k] + '</span>'; }).join(' ');
+  return '<div class="stack" style="gap:20px"><div class="spread"><h2>Reports</h2><div class="row" style="align-items:center">' + range + '<button class="btn ghost small" data-act="export">Download as spreadsheet</button></div></div>' +
+    '<div class="kpis">' +
+      '<div class="card kpi ' + (v.pass ? 'ok' : 'bad') + '"><b>' + money(v.total) + '</b><span>Inventory value · ' + (v.pass ? 'matches the ' + money(v.target) + ' escrow figure' : (v.diff < 0 ? 'short of ' : 'over ') + money(v.target) + ' by ' + money(Math.abs(v.diff))) + '</span></div>' +
+      '<div class="card kpi"><b>' + r.checkouts.total + '</b><span>Game checkouts' + (r.days ? ', last ' + r.days + ' days' : '') + '</span></div>' +
+      '<div class="card kpi info"><b>' + o.open + '</b><span>Open orders · ' + money(o.openValue) + ' still to arrive</span></div>' +
+      '<div class="card kpi ' + (is.open ? 'warn' : 'ok') + '"><b>' + is.reported + '</b><span>Problems reported · ' + is.open + ' open · ' + is.avgDays + ' days to fix on average</span></div>' +
+      '<div class="card kpi ' + (r.waste.total ? 'warn' : 'ok') + '"><b>' + money(r.waste.total) + '</b><span>Waste · ' + (r.received ? Math.round(r.waste.total / r.received * 1000) / 10 + '% of ' + money(r.received) + ' received' : 'nothing received') + '</span></div>' +
+    '</div><div class="grid">' +
+      '<div class="card stack"><div class="spread"><h3>Inventory value by category</h3><span class="chip ' + (v.pass ? 'ok' : 'bad') + '">' + (v.pass ? 'Escrow: match' : 'Escrow: no match') + '</span></div>' + cats + '<p class="muted small">Always current. Tolerance ' + money(v.tolerance) + '; change it in Admin.</p></div>' +
+      '<div class="card stack"><h3>Deliveries</h3><p style="font-weight:700;font-size:15px">Late</p>' + lateList + '<p style="font-weight:700;font-size:15px">Short</p>' + shortList +
+        (vendorRows ? '<div class="tablebox"><table><thead><tr><th>Vendor</th><th class="num">Orders</th><th class="num">Value</th><th class="num">Late</th><th class="num">Short</th></tr></thead><tbody>' + vendorRows + '</tbody></table></div>' : '') + '</div>' +
+      '<div class="card stack"><h3>Missing pieces and damage</h3><p class="small">' + is.reported + ' reported, ' + is.resolved + ' closed, ' + is.open + ' open now. Cost of fixes and retired games: <b>' + money(is.cost) + '</b>.</p>' + (res ? '<div class="row" style="gap:6px">' + res + '</div>' : '') +
+        '<p style="font-weight:700;font-size:15px">Games with the most problems</p>' + (is.byGame.length ? is.byGame.map(function (x) { return '<div class="spread small"><span>' + esc(x.title) + '</span><b>' + x.n + '</b></div>'; }).join('') : '<p class="muted small">None in this period.</p>') + '</div>' +
+      '<div class="card stack"><h3>Still to order</h3>' + reorder + '</div>' +
+      '<div class="card stack"><h3>Most checked out</h3>' + popTable(top, true) + '</div>' +
+      '<div class="card stack"><h3>Least checked out</h3>' + popTable(bottom, false) + '<p class="muted small">Candidates to retire or replace in the library refresh.</p></div>' +
+      '<div class="card stack"><h3>Waste by item</h3>' + (r.waste.byItem.length ? r.waste.byItem.slice(0, 8).map(function (w) { return '<div class="spread small"><span>' + esc(w.name) + '</span><span><span class="muted">' + qty(w.qty) + ' · </span><b>' + money(w.value) + '</b></span></div>'; }).join('') : '<p class="muted">No waste logged.</p>') + '</div>' +
+      '<div class="card stack"><h3>By staff member</h3><table><thead><tr><th>Name</th><th class="num">Checkouts</th><th class="num">Waste logged</th></tr></thead><tbody>' + staffTable(r) + '</tbody></table></div>' +
+    '</div></div>';
+}
+function staffTable(r) {
+  var names = {};
+  r.checkouts.byStaff.forEach(function (s) { names[s.name] = names[s.name] || { co: 0, w: 0 }; names[s.name].co = s.n; });
+  r.waste.byStaff.forEach(function (s) { names[s.name] = names[s.name] || { co: 0, w: 0 }; names[s.name].w = s.value; });
+  return Object.keys(names).sort(function (a, b) { return names[b].co - names[a].co; }).map(function (n) {
+    return '<tr><td><span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap">' + avatar(n) + esc(n) + '</span></td><td class="num">' + names[n].co + '</td><td class="num">' + money(names[n].w) + '</td></tr>'; }).join('');
+}
+function loadReports(days) { call('reports', { days: days }).then(function (r) { S.reports = r; if (S.view === 'reports') renderView(); }).catch(function () {}); }
+
+/* Download every table as one Excel-readable workbook (opens in Excel and Google Sheets). */
+function downloadWorkbook(tables) {
+  function cell(v) {
+    var n = typeof v === 'number' && isFinite(v);
+    var s = String(v == null ? '' : v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; });
+    return '<Cell><Data ss:Type="' + (n ? 'Number' : 'String') + '">' + s + '</Data></Cell>';
+  }
+  var xml = '<?xml version="1.0"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">' +
+    '<Styles><Style ss:ID="h"><Font ss:Bold="1"/></Style></Styles>' +
+    Object.keys(tables).map(function (name) {
+      var rows = tables[name], cols = rows.length ? Object.keys(rows[0]) : ['(empty)'];
+      return '<Worksheet ss:Name="' + name + '"><Table><Row ss:StyleID="h">' + cols.map(cell).join('') + '</Row>' +
+        rows.map(function (r) { return '<Row>' + cols.map(function (c) { return cell(r[c]); }).join('') + '</Row>'; }).join('') + '</Table></Worksheet>';
+    }).join('') + '</Workbook>';
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([xml], { type: 'application/vnd.ms-excel' }));
+  a.download = 'Aggie Ale back office ' + todayKey() + '.xls';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
+}
+
+/* ---------- admin ---------- */
+function viewAdmin() {
+  if (!S.admin) { call('adminData').then(function (a) { S.admin = a; syncStaff(a); if (S.view === 'admin') renderView(); }).catch(function () {}); return '<p class="muted">Loading…</p>'; }
+  var tabs = seg('Admin section', [['items', 'Items', 'adminTab'], ['games', 'Games', 'adminTab'], ['staff', 'Staff', 'adminTab'], ['settings', 'Settings', 'adminTab'], ['data', 'Data', 'adminTab'], ['log', 'Activity log', 'adminTab']], S.adminTab);
+  var body = { items: adminItems, games: adminGames, staff: adminStaff, settings: adminSettings, data: adminDataTab, log: adminLog }[S.adminTab]();
+  return '<div class="stack"><div class="spread"><h2>Admin</h2>' + tabs + '</div>' + body + '</div>';
+}
+function adminItems() {
+  var e = S.ui.editItem ? S.admin.items.filter(function (i) { return i.id === S.ui.editItem; })[0] : null;
+  e = e || { id: '', name: '', category: 'Beer', unit: '', cost: '', par: '', reorderPoint: '', vendor: '', active: true };
+  var form = '<form class="panel stack" id="itemForm" data-id="' + esc(e.id) + '"><h3>' + (e.id ? 'Edit ' + esc(e.name) : 'Add an item') + '</h3><div class="row">' +
+    '<label for="aiName" style="flex:2 1 240px">Name<input id="aiName" maxlength="80" required value="' + esc(e.name) + '"></label>' +
+    '<label for="aiCat" style="flex:1 1 140px">Category<select id="aiCat">' + ['Beer', 'Food', 'Supplies', 'Packages'].map(function (c) { return '<option' + (e.category === c ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label>' +
+    '<label for="aiUnit" style="flex:1 1 110px">Unit<input id="aiUnit" maxlength="20" required value="' + esc(e.unit) + '"></label>' +
+    '<label for="aiCost" style="flex:1 1 120px">Unit cost ($)<input id="aiCost" type="number" step="0.01" min="0" required value="' + esc(e.cost) + '"></label>' +
+    '<label for="aiPar" style="flex:1 1 110px">Par level<input id="aiPar" type="number" step="0.01" min="0" required value="' + esc(e.par) + '"></label>' +
+    '<label for="aiRp" style="flex:1 1 110px">Reorder at<input id="aiRp" type="number" step="0.01" min="0" value="' + esc(e.reorderPoint === null ? '' : e.reorderPoint) + '"></label>' +
+    '<label for="aiVendor" style="flex:2 1 200px">Vendor<input id="aiVendor" maxlength="60" value="' + esc(e.vendor) + '"></label>' +
+    '<label class="check" for="aiActive"><input type="checkbox" id="aiActive"' + (e.active ? ' checked' : '') + '> Active</label></div>' +
+    '<div class="row"><button class="btn" type="submit">Save item</button>' + (e.id ? '<button class="btn ghost" type="button" data-act="newItem">Add a new item instead</button>' : '<span class="muted small">New items start at zero; receive stock or count to set on hand.</span>') + '</div></form>';
+  var rows = S.admin.items.map(function (i) { return '<tr><td class="muted">' + esc(i.id) + '</td><td>' + esc(i.name) + (i.active ? '' : ' <span class="chip mute">Inactive</span>') + '</td><td>' + esc(i.category) + '</td><td class="num">' + money2(i.cost) + '</td><td class="num">' + qty(i.onHand) + '</td><td><button class="btn ghost small" data-act="editItem" data-id="' + esc(i.id) + '">Edit</button></td></tr>'; }).join('');
+  return form + '<div class="card tablebox"><table><thead><tr><th>ID</th><th>Item</th><th>Category</th><th class="num">Unit cost</th><th class="num">On hand</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function adminGames() {
+  var e = S.ui.editGame ? gameById(S.ui.editGame) : null;
+  e = e || { id: '', title: '', minP: '', maxP: '', minutes: '', shelf: '', value: '' };
+  var form = '<form class="panel stack" id="gameForm" data-id="' + esc(e.id) + '"><h3>' + (e.id ? 'Edit ' + esc(e.title) + ' (' + esc(e.id) + ')' : 'Add a game copy') + '</h3><div class="row">' +
+    '<label for="agTitle" style="flex:2 1 240px">Title<input id="agTitle" maxlength="80" required value="' + esc(e.title) + '"></label>' +
+    '<label for="agMin" style="flex:1 1 100px">Min players<input id="agMin" type="number" min="1" max="30" step="1" required value="' + esc(e.minP) + '"></label>' +
+    '<label for="agMax" style="flex:1 1 100px">Max players<input id="agMax" type="number" min="1" max="30" step="1" required value="' + esc(e.maxP) + '"></label>' +
+    '<label for="agMins" style="flex:1 1 100px">Minutes<input id="agMins" type="number" min="1" max="600" step="1" required value="' + esc(e.minutes) + '"></label>' +
+    '<label for="agShelf" style="flex:1 1 90px">Shelf<input id="agShelf" maxlength="20" value="' + esc(e.shelf) + '"></label>' +
+    '<label for="agVal" style="flex:1 1 140px">Replacement value ($)<input id="agVal" type="number" step="0.01" min="0" required value="' + esc(e.value) + '"></label></div>' +
+    '<div class="row"><button class="btn" type="submit">Save game</button>' + (e.id ? '<button class="btn ghost" type="button" data-act="newGame">Add a new game instead</button>' : '<span class="muted small">Each physical copy gets its own ID and barcode label.</span>') + '<button class="btn ghost" type="button" data-act="labels">Print barcode labels</button></div></form>';
+  var rows = S.data.games.map(function (g) { return '<tr><td class="muted">' + esc(g.id) + '</td><td>' + esc(g.title) + '</td><td><span class="chip ' + esc(g.status) + '">' + esc(g.status === 'Repair' ? 'Set aside' : g.status) + '</span></td><td class="num">' + g.times + '</td><td class="num">' + money(g.value) + '</td><td><button class="btn ghost small" data-act="editGame" data-id="' + esc(g.id) + '">Edit</button></td></tr>'; }).join('');
+  return form + '<div class="card tablebox"><table><thead><tr><th>ID</th><th>Title</th><th>Status</th><th class="num">Checkouts</th><th class="num">Value</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function adminStaff() {
+  var e = S.ui.editStaff ? S.admin.staff.filter(function (s) { return s.name === S.ui.editStaff; })[0] : null;
+  e = e || { name: '', role: 'Staff', active: true };
+  var form = '<form class="panel stack" id="staffForm"><h3>' + (e.name ? 'Edit ' + esc(e.name) : 'Add staff') + '</h3><div class="row">' +
+    '<label for="asName" style="flex:2 1 220px">Name<input id="asName" maxlength="40" required value="' + esc(e.name) + '"' + (e.name ? ' readonly' : '') + '></label>' +
+    '<label for="asRole" style="flex:1 1 150px">Role<select id="asRole">' + ['Staff', 'Shift lead', 'Owner'].map(function (r) { return '<option' + (e.role === r ? ' selected' : '') + '>' + r + '</option>'; }).join('') + '</select></label>' +
+    '<label for="asPin" style="flex:1 1 160px">' + (e.name ? 'New PIN (blank keeps it)' : 'PIN (4 digits)') + '<input id="asPin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" autocomplete="new-password"' + (e.name ? '' : ' required') + '></label>' +
+    '<label class="check" for="asActive"><input type="checkbox" id="asActive"' + (e.active ? ' checked' : '') + '> Active</label></div>' +
+    '<div class="row" style="align-items:center"><span id="asPreview">' + (S.ui.photo ? '<span class="avatar" style="width:64px;height:64px"><img src="' + esc(S.ui.photo) + '" alt="New photo"></span>' : e.photo ? '<span class="avatar" style="width:64px;height:64px"><img src="' + esc(e.photo) + '" alt="Current photo"></span>' : '') + '</span>' +
+      '<label style="flex:1 1 240px">Photo, so people tap the right name (optional)<input type="file" id="asPhoto" accept="image/*"></label>' +
+      (e.photo ? '<label class="check"><input type="checkbox" id="asNoPhoto"> Remove photo</label>' : '') + '</div>' +
+    '<div class="row"><button class="btn" type="submit">Save</button>' + (e.name ? '<button class="btn ghost" type="button" data-act="newStaff">Add someone new instead</button>' : '') + '</div></form>';
+  var on = S.admin.onShift || [];
+  var rows = S.admin.staff.map(function (s) { return '<tr><td><span class="row" style="gap:8px;align-items:center;flex-wrap:nowrap">' + avatar(s.name, s.role) + esc(s.name) + '</span></td><td>' + esc(s.role) + '</td><td>' + (s.active ? (on.indexOf(s.name) > -1 ? '<span class="chip ok">On shift</span>' : '<span class="chip mute">Active</span>') : '<span class="chip bad">Inactive</span>') + '</td><td><button class="btn ghost small" data-act="editStaff" data-id="' + esc(s.name) + '">Edit</button></td></tr>'; }).join('');
+  return form + '<div class="card tablebox"><table><thead><tr><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+}
+function syncStaff(a) { S.staff = a.staff.filter(function (x) { return x.active; }).map(function (x) { return { name: x.name, role: x.role, photo: x.photo, on: (a.onShift || []).indexOf(x.name) > -1 }; }); }
+/* Shrinks a photo to a 160 px square JPEG in the browser before it is saved. */
+function shrinkPhoto(file, cb) {
+  var img = new Image(), url = URL.createObjectURL(file);
+  img.onload = function () {
+    var c = document.createElement('canvas'); c.width = c.height = 160;
+    var k = Math.min(img.width, img.height), x = (img.width - k) / 2, y = (img.height - k) / 2;
+    c.getContext('2d').drawImage(img, x, y, k, k, 0, 0, 160, 160);
+    URL.revokeObjectURL(url); cb(c.toDataURL('image/jpeg', 0.82));
+  };
+  img.onerror = function () { URL.revokeObjectURL(url); toast('That file is not a picture we can read.', 'err'); };
+  img.src = url;
+}
+function adminSettings() {
+  var st = S.admin.settings;
+  var labels = { OVERDUE_HOURS: 'Overdue after (hours)', ESCROW_TARGET: 'Escrow inventory target ($)', ESCROW_TOLERANCE: 'Escrow tolerance ($)', MAX_QTY: 'Largest quantity allowed in one entry', IDLE_MINUTES: 'Lock a shared tablet after (idle minutes)' };
+  return '<div class="card stack">' + Object.keys(labels).map(function (k) {
+    return '<form class="row" data-setting="' + k + '"><label for="set_' + k + '" style="flex:1 1 260px">' + labels[k] + '<input id="set_' + k + '" type="number" step="any" value="' + esc(st[k]) + '"></label><button class="btn small" type="submit">Save</button></form>';
+  }).join('') + '</div>';
+}
+function adminDataTab() {
+  return '<div class="grid"><div class="card stack"><h3>Download everything</h3><p class="small">One workbook with a tab each for items, games, checkouts, orders, problems, stock movements, notes and the activity log. Opens in Excel or Google Sheets.</p><button class="btn" data-act="export" style="align-self:flex-start">Download as spreadsheet</button></div>' +
+    '<form class="card stack" id="resetForm"><h3>Start over</h3><p class="small">Staff, PINs and settings are kept either way. This cannot be undone, so download first.</p>' +
+    '<label class="check"><input type="radio" name="rmode" value="blank" checked> Clear the sample data (items, games, history) to enter real data</label>' +
+    '<label class="check"><input type="radio" name="rmode" value="sample"> Reload fresh sample data</label>' +
+    '<label>Type RESET to confirm<input id="resetConfirm" maxlength="10" autocomplete="off"></label><button class="btn danger" type="submit" style="align-self:flex-start">Reset data</button></form></div>';
+}
+function adminLog() {
+  return '<div class="card tablebox"><table><thead><tr><th>When</th><th>Who</th><th>What</th><th>Detail</th></tr></thead><tbody>' +
+    S.admin.log.map(function (l) { return '<tr><td style="white-space:nowrap">' + stamp(l.t) + '</td><td style="white-space:nowrap">' + esc(l.staff) + '</td><td>' + esc(l.action) + '</td><td>' + esc(l.detail) + '</td></tr>'; }).join('') +
+    '</tbody></table></div>';
+}
+function printLabels() {
+  var games = S.data.games.filter(function (g) { return g.status !== 'Retired'; });
+  var w = window.open('', '_blank');
+  if (!w) return toast('Allow pop-ups to print labels.', 'err');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>Game labels</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Barcode+39&display=swap">' +
+    '<style>body{font-family:Calibri,Arial,sans-serif;margin:16px}.g{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.l{border:1px dashed #999;padding:8px;text-align:center;break-inside:avoid}.b{font-family:"Libre Barcode 39";font-size:44px;line-height:1}.t{font-size:12px}</style></head><body><div class="g">' +
+    games.map(function (g) { return '<div class="l"><div class="b">*' + esc(g.id) + '*</div><div><b>' + esc(g.id) + '</b></div><div class="t">' + esc(g.title) + ' · shelf ' + esc(g.shelf) + '</div></div>'; }).join('') +
+    '</div><script>document.fonts.ready.then(function(){setTimeout(function(){print()},300)})<\/script></body></html>');
+  w.document.close();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click', function (ev) {
+  S.idleAt = Date.now();
+  var tile = ev.target.closest('[data-tile]');
+  if (tile) { S.pinFor = tile.dataset.tile; S.pin = ''; return drawPin(); }
+  var pk = ev.target.closest('[data-pinkey]');
+  if (pk) return pinKey(pk.dataset.pinkey);
+  var nav = ev.target.closest('[data-view]');
+  if (nav) { S.view = nav.dataset.view; S.ui = {}; if (S.view === 'reports') S.reports = null; if (S.view === 'admin') S.admin = null; render(); window.scrollTo(0, 0); return; }
+  var b = ev.target.closest('[data-act]'); if (!b) return;
+  var id = b.dataset.id, a = b.dataset.act;
+  if (b.tagName === 'DETAILS' || (b.tagName === 'INPUT' && b.type === 'checkbox' && a !== 'toggleReorder')) { if (a === 'toggleDone') setTimeout(function () { S.ui.showDone = b.open; }, 0); return; }
+  if (a === 'switch') return lockScreen();
+  if (a === 'cancel') { S.ui = keepUi(); return renderView(); }
+  if (a === 'select') { S.ui = keepUi(); S.ui.sel = id; renderView(); return $('coGuest').focus(); }
+  if (a === 'checkin') { S.ui = keepUi(); S.ui.checkin = id; S.ui.ciNo = null; S.ui.rep = null; return renderView(); }
+  if (a === 'ciYes' || a === 'ciNo') { var no = a === 'ciNo'; if (S.ui.ciNo === no) return; S.ui.ciNo = no; if (no) S.ui.rep = null; renderView(); var el = document.querySelector('[data-rep="what"]'); if (el) el.focus(); return; }
+  if (a === 'void') { S.ui = keepUi(); S.ui.void = id; renderView(); return $('vReason').focus(); }
+  if (a === 'report') { S.ui = keepUi(); S.ui.report = id; S.ui.rep = null; renderLibraryRows(); var r1 = document.querySelector('[data-rep="what"]'); if (r1) r1.focus(); return; }
+  if (a === 'clear') { S.ui = keepUi(); S.ui.clear = id; return renderLibraryRows(); }
+  if (a === 'repKind') { S.ui.rep.kind = b.dataset.val; return rerenderReport(); }
+  if (a === 'repAdd') { S.ui.rep.rows.push({ what: '', qty: 1 }); rerenderReport(); var ins = document.querySelectorAll('[data-rep="what"]'); return ins[ins.length - 1].focus(); }
+  if (a === 'repDel') { S.ui.rep.rows.splice(Number(b.dataset.i), 1); return rerenderReport(); }
+  if (a === 'repQuick') {
+    var rows = S.ui.rep.rows, empty = rows.filter(function (p) { return !p.what.trim(); })[0];
+    if (empty) empty.what = b.dataset.val; else rows.push({ what: b.dataset.val, qty: 1 });
+    rerenderReport(); var qs = document.querySelectorAll('[data-rep="qty"]'); var target = qs[rows.indexOf(empty || rows[rows.length - 1])]; if (target) { target.focus(); target.select(); } return;
+  }
+  if (a === 'coP' || a === 'coT') { S.ui[a] = b.dataset.val; var y0 = window.scrollY; renderView(); window.scrollTo(0, y0); return; }
+  if (a === 'libTab') { S.libTab = b.dataset.val; S.ui = keepUi(); return renderView(); }
+  if (a === 'viewIssue') { S.libTab = 'problems'; S.ui = keepUi(); S.view = 'library'; render(); var card = $('issue-' + id); if (card) card.scrollIntoView({ block: 'start' }); return; }
+  if (a === 'issueAct') {
+    S.ui = keepUi(); S.ui.issueAct = { id: id, a: b.dataset.a };
+    var x = S.data.issues.filter(function (y) { return y.id === id; })[0];
+    if (b.dataset.a === 'searching' && x) { S.ui.issueAct = null; return optimistic(function (d) { setIssue(d, id, { status: 'Searching' }, 'Searching'); }, 'issueAction', { issueId: id, action: 'searching', note: '' }, 'Marked as searching.'); }
+    renderView(); var f1 = document.querySelector('#iaForm input'); if (f1) f1.focus(); return;
+  }
+  if (a === 'toggleReorder') { var box = $('iaReorderBox'); if (box) box.hidden = !b.checked; return; }
+  if (a === 'cat') { S.ui.cat = b.dataset.val; S.ui.inv = null; return renderView(); }
+  if (a === 'invTab') { S.invTab = b.dataset.val; S.ui = keepUi(); return renderView(); }
+  if (a === 'allDone') { S.ui.allDone = true; return renderView(); }
+  if (a === 'goOrders') { S.view = 'inventory'; S.invTab = 'orders'; S.ui = {}; render(); return; }
+  if (a === 'waste' || a === 'adhoc' || a === 'order1') { S.ui = keepUi(); S.ui.inv = { id: id, type: a === 'adhoc' ? 'receive' : a }; renderView(); var q1 = $('iq') || document.querySelector('[data-oq]'); if (q1) q1.focus(); return; }
+  if (a === 'recv') { S.ui = keepUi(); S.ui.recv = id; renderView(); var rq = $('rq') || $('rn'); if (rq) { rq.focus(); if (rq.select) rq.select(); } return; }
+  if (a === 'orderEdit') { S.ui = keepUi(); S.ui.orderEdit = id; renderView(); return $('oeExp').focus(); }
+  if (a === 'ord') { S.ui = keepUi(); S.ui.ord = b.dataset.val; return renderView(); }
+  if (a === 'submitCount') {
+    var cs = [];
+    document.querySelectorAll('[data-count]').forEach(function (x) { if (x.value !== '') cs.push({ itemId: x.dataset.count, counted: x.value }); });
+    if (!cs.length) return toast('Enter at least one counted quantity.', 'err');
+    return call('submitCount', { counts: cs }, 'Count saved: ' + cs.length + ' items.').then(function () { renderView(); }).catch(function () {});
+  }
+  if (a === 'range') { S.reports = null; $('view').innerHTML = '<p class="muted">Loading reports…</p>'; return loadReports(Number(b.dataset.val)); }
+  if (a === 'export') { toast('Preparing the spreadsheet…', 'info'); return call('exportData').then(downloadWorkbook).catch(function () {}); }
+  if (a === 'labels') return printLabels();
+  if (a === 'adminTab') { S.adminTab = b.dataset.val; S.ui = {}; return renderView(); }
+  if (a === 'editItem') { S.ui.editItem = id; renderView(); return window.scrollTo(0, 0); }
+  if (a === 'newItem') { S.ui.editItem = null; return renderView(); }
+  if (a === 'editGame') { S.ui.editGame = id; renderView(); return window.scrollTo(0, 0); }
+  if (a === 'newGame') { S.ui.editGame = null; return renderView(); }
+  if (a === 'editStaff') { S.ui.photo = null; S.ui.editStaff = id; renderView(); return window.scrollTo(0, 0); }
+  if (a === 'newStaff') { S.ui.editStaff = null; return renderView(); }
+});
+function rerenderReport() {
+  var f = $('ciForm') || $('repForm'); if (!f) return;
+  var host = f.querySelector('[id$="Rep"]'); if (!host) return;
+  var prefix = host.id.replace(/Rep$/, '');
+  var tmp = document.createElement('div'); tmp.innerHTML = reportForm(prefix);
+  host.replaceWith(tmp.firstChild);
+}
+
+document.addEventListener('input', function (ev) {
+  S.idleAt = Date.now();
+  var t = ev.target;
+  if (t.id === 'lockQ') { S.lockQ = t.value; return redrawTiles(); }
+  if (t.id === 'pinInput') { var dgt = t.value.replace(/\D/g, '').slice(-1); t.value = ''; if (dgt) pinKey(dgt); return; }
+  if (t.id === 'q') { S.ui.q = t.value; renderResults(); var sb = $('shelfBox'); if (sb) sb.hidden = !!t.value.trim(); }
+  if (S.view === 'library' && ['lq', 'lp', 'lt', 'ls'].indexOf(t.id) > -1) { S.ui.lib = { q: val('lq'), players: val('lp'), time: val('lt'), status: val('ls') }; renderLibraryRows(); }
+  if (t.dataset && t.dataset.count) updateVariance(t);
+  if (t.dataset && t.dataset.rep && S.ui.rep) {
+    if (t.dataset.rep === 'detail') S.ui.rep.detail = t.value;
+    else S.ui.rep.rows[Number(t.dataset.i)][t.dataset.rep] = t.value;
+  }
+  if (t.id === 'rq') { var box = $('shortBox'); if (box) box.hidden = !(Number(t.value) > 0 && Number(t.value) < Number(t.dataset.remaining)); }
+});
+document.addEventListener('change', function (ev) {
+  var t = ev.target;
+  if (S.view === 'library' && ['lt', 'ls'].indexOf(t.id) > -1) { S.ui.lib = { q: val('lq'), players: val('lp'), time: val('lt'), status: val('ls') }; renderLibraryRows(); }
+  if (t.type === 'radio' && /pl$/.test(t.name) && S.ui.rep) S.ui.rep.playable = t.value === 'yes';
+  if (t.id === 'asPhoto' && t.files && t.files[0]) shrinkPhoto(t.files[0], function (d) { S.ui.photo = d; $('asPreview').innerHTML = '<span class="avatar" style="width:64px;height:64px"><img src="' + d + '" alt="New photo"></span>'; });
+  if (t.tagName === 'DETAILS') return;
+});
+document.addEventListener('toggle', function (ev) { if (ev.target.dataset && ev.target.dataset.act === 'toggleDone') S.ui.showDone = ev.target.open; }, true);
+
+document.addEventListener('keydown', function (ev) {
+  S.idleAt = Date.now();
+  if (S.pinFor && !S.token) {
+    if (/^\d$/.test(ev.key) && ev.target.id !== 'pinInput') { ev.preventDefault(); return pinKey(ev.key); }
+    if (ev.key === 'Backspace') { ev.preventDefault(); return pinKey('clear'); }
+    if (ev.key === 'Escape') return pinKey('back');
+  }
+  if (ev.target.id === 'lockQ' && ev.key === 'Enter') { var one = document.querySelectorAll('#tileBox [data-tile]'); if (one.length === 1) { S.pinFor = one[0].dataset.tile; S.pin = ''; drawPin(); } return; }
+  if (ev.key === 'Escape' && S.token && formOpen()) { S.ui = keepUi(); return renderView(); }
+  // A USB barcode scanner types the ID and presses Enter.
+  if (ev.target.id === 'q' && ev.key === 'Enter') {
+    ev.preventDefault();
+    var q = ev.target.value.trim().toLowerCase();
+    var hit = S.data.games.filter(function (g) { return g.id.toLowerCase() === q; })[0];
+    var list = matchGames(q);
+    var availList = list.filter(function (g) { return g.status === 'Available'; });
+    hit = hit || (list.length === 1 ? list[0] : (availList.length && list.every(function (g) { return g.title === list[0].title; }) ? availList[0] : null));
+    if (!hit) return toast(list.length ? 'Several games match. Pick one below.' : 'No game matches that.', list.length ? 'info' : 'err');
+    if (hit.status === 'Available') { S.ui.sel = hit.id; renderView(); $('coGuest').focus(); }
+    else {
+      var o = S.data.open.filter(function (x) { return x.gameId === hit.id; })[0];
+      if (o) { S.ui.checkin = o.id; S.ui.sel = null; S.ui.ciNo = null; renderView(); toast(hit.title + ' is out at table ' + o.table + '. Check it in on the right.', 'info'); }
+      else toast(hit.title + ' is ' + (hit.status === 'Repair' ? 'set aside: ' + (hit.issue ? hit.issue.summary : hit.notes) : hit.status.toLowerCase()) + '.', 'err');
+    }
+  }
+});
+
+/* Local copies of server changes, so the screen updates before the save comes back. */
+function setIssue(d, id, changes, action, note) {
+  var x = d.issues.filter(function (y) { return y.id === id; })[0]; if (!x) return;
+  Object.assign(x, changes);
+  x.history = x.history.concat([{ t: new Date().toISOString(), staff: d.me.name, action: action, note: note || '' }]);
+  var g = d.games.filter(function (y) { return y.id === x.gameId; })[0];
+  if (g) {
+    if (x.status === 'Resolved') { if (g.status === 'Repair') g.status = 'Available'; g.issue = null; }
+    else { g.issue = { id: x.id, status: x.status, playable: x.playable, summary: x.summary }; if (g.status !== 'Out') g.status = x.playable ? 'Available' : 'Repair'; }
+  }
+}
+
+document.addEventListener('submit', function (ev) {
+  ev.preventDefault();
+  S.idleAt = Date.now();
+  var f = ev.target, sub = ev.submitter;
+  function done(msg) { return function () { S.ui = keepUi(); renderView(); if (msg) toast(msg); }; }
+  if (f.id === 'coForm') {
+    var gid = S.ui.sel, guest = val('coGuest').trim(), table = val('coTable').trim(), held = $('coId').checked;
+    if (!guest || !table) return toast('Guest first name and table are required.', 'err');
+    optimistic(function (d) {
+      var g = gameById(gid);
+      if (g) { g.status = 'Out'; g.times++; }
+      d.open.push({ id: 'pending', gameId: gid, title: g ? g.title : gid, guest: guest, table: table, idHeld: held, outAt: new Date().toISOString(), outBy: d.me.name, minutes: 0, overdue: false });
+      d.outs.push(new Date().toISOString());
+    }, 'checkout', { gameId: gid, guest: guest, table: table, idHeld: held }, 'Checked out to table ' + table + '.');
+  } else if (f.id === 'ciForm') {
+    var cid = f.dataset.id;
+    if (S.ui.ciNo !== true && S.ui.ciNo !== false) return toast('Say whether all the pieces are back.', 'err');
+    var ok = S.ui.ciNo === false, rep = ok ? null : readReport();
+    if (rep) { var bad = reportProblem(rep); if (bad) return toast(bad, 'err'); }
+    optimistic(function (d) {
+      var o = d.open.filter(function (x) { return x.id === cid; })[0];
+      d.open = d.open.filter(function (x) { return x.id !== cid; });
+      var g = o && gameById(o.gameId);
+      if (!g) return;
+      if (ok) { g.status = g.issue && !g.issue.playable ? 'Repair' : 'Available'; return; }
+      g.status = rep.playable ? 'Available' : 'Repair';
+      var sum = summaryOf(rep);
+      g.issue = { id: 'pending', status: 'Open', playable: rep.playable, summary: sum };
+      d.issues.push({ id: 'pending', gameId: g.id, title: g.title, checkoutId: cid, guest: o.guest, table: o.table, reportedAt: new Date().toISOString(), reportedBy: d.me.name,
+                      kind: rep.kind, pieces: rep.pieces, detail: rep.detail, playable: rep.playable, status: 'Open', summary: sum, history: [{ t: new Date().toISOString(), staff: d.me.name, action: 'Reported', note: 'Saving…' }], outBy: o.outBy, outAt: o.outAt });
+    }, 'checkin', Object.assign({ checkoutId: cid, piecesComplete: ok }, rep || {}), ok ? 'Checked in. Back on the shelf.' : rep.playable ? 'Checked in. Problem reported; still lending it.' : 'Checked in and set aside. Problem reported.');
+  } else if (f.id === 'repForm') {
+    var gid2 = f.dataset.id, rep2 = readReport(), bad2 = reportProblem(rep2);
+    if (bad2) return toast(bad2, 'err');
+    optimistic(function (d) {
+      var g = gameById(gid2); if (!g) return;
+      g.status = rep2.playable ? 'Available' : 'Repair';
+      g.issue = { id: 'pending', status: 'Open', playable: rep2.playable, summary: summaryOf(rep2) };
+    }, 'reportIssue', Object.assign({ gameId: gid2 }, rep2), 'Problem reported. It is on the Problems list.');
+  } else if (f.id === 'iaForm') {
+    var iid = f.dataset.id, act = f.dataset.a, note = val('iaNote').trim();
+    var args = { issueId: iid, action: act, note: note, cost: val('iaCost') };
+    var x = S.data.issues.filter(function (y) { return y.id === iid; })[0];
+    if (act === 'note' && !note) return toast('Write the update.', 'err');
+    if (act === 'substitute' && !note) return toast('Say what you are using instead.', 'err');
+    if (act === 'orderPart') { args.what = val('iaWhat'); args.vendor = val('iaVendor'); args.expected = val('iaExp'); if (!args.what.trim() || !args.vendor.trim()) return toast('Say what to order and who from.', 'err'); }
+    if (act === 'retire') { args.reorder = $('iaReorder').checked; args.vendor = val('iaVendor'); args.expected = val('iaExp'); if (args.reorder && !args.vendor.trim()) return toast('Say who to order the new copy from.', 'err'); }
+    if (act === 'playable') args.playable = !(x && x.playable);
+    var simple = { found: ['Resolved', 'Found', 'Closed. Pieces found.'], fixed: ['Resolved', 'Fixed', 'Closed as fixed.'], substitute: ['Resolved', 'Substitute piece', 'Closed with a substitute.'], note: [null, 'Update', 'Update added.'] }[act];
+    if (simple) {
+      return optimistic(function (d) { setIssue(d, iid, simple[0] ? { status: simple[0], resolution: simple[1], resolvedAt: new Date().toISOString(), resolvedBy: d.me.name } : {}, simple[1], note); }, 'issueAction', args, simple[2]);
+    }
+    if (act === 'playable') return optimistic(function (d) { setIssue(d, iid, { playable: args.playable }, args.playable ? 'Marked playable' : 'Set aside', note); }, 'issueAction', args, args.playable ? 'Back in play with a heads-up.' : 'Set aside.');
+    call('issueAction', args).then(done(act === 'orderPart' ? 'Part ordered. It shows under Orders until it arrives.' : args.reorder ? 'Retired. A new copy is on order.' : 'Game retired.')).catch(function () {});
+  } else if (f.id === 'voidForm') {
+    call('voidCheckout', { checkoutId: f.dataset.id, reason: val('vReason') }).then(done('Checkout undone.')).catch(function () {});
+  } else if (f.id === 'clearForm') {
+    var retire = sub && sub.dataset.mode === 'retire';
+    call('clearRepair', { gameId: f.dataset.id, note: val('cNote'), retire: retire }).then(done(retire ? 'Game retired.' : 'Back on the shelf.')).catch(function () {});
+  } else if (f.id === 'invForm') {
+    var w = f.dataset.type === 'waste', iq = Number(val('iq')), item = f.dataset.id;
+    if (!(iq > 0)) return toast('Enter a quantity.', 'err');
+    if (w) {
+      var it = itemById(item);
+      if (it && iq > it.onHand) return toast('Only ' + qty(it.onHand) + ' ' + it.unit + ' on hand.', 'err');
+      optimistic(function (d) { var i = d.items.filter(function (y) { return y.id === item; })[0]; if (i) { i.onHand = Math.round((i.onHand - iq) * 100) / 100; i.low = i.reorderPoint !== null && i.onHand <= i.reorderPoint; i.needsOrder = i.low && !i.onOrder; } },
+        'logWaste', { itemId: item, qty: val('iq'), reason: val('ir') }, 'Waste logged.');
+    } else call('receive', { itemId: item, qty: val('iq'), unitCost: val('ic'), note: val('in') }).then(done('Stock received.')).catch(function () {});
+  } else if (f.id === 'recvForm') {
+    var oid = f.dataset.id, o = S.data.orders.filter(function (y) { return y.id === oid; })[0];
+    if (!o) return;
+    var rqv = o.kind === 'stock' ? Number(val('rq')) : 1, closeShort = !!($('rshort') && $('rshort').checked);
+    if (o.kind === 'stock' && !(rqv > 0)) return toast('Enter how many came.', 'err');
+    var rargs = { orderId: oid, qty: o.kind === 'stock' ? val('rq') : 1, note: val('rn'), unitCost: val('rc'), closeShort: closeShort };
+    if (o.kind !== 'stock') return call('receiveOrder', rargs).then(done(o.kind === 'game' ? 'New copy added to the library.' : 'Part received. The problem report is waiting for a shift lead to fit it.')).catch(function () {});
+    var left = Math.round((o.remaining - rqv) * 100) / 100;
+    optimistic(function (d) {
+      var oo = d.orders.filter(function (y) { return y.id === oid; })[0], i = d.items.filter(function (y) { return y.id === o.itemId; })[0];
+      if (oo) { oo.received = Math.round((oo.received + rqv) * 100) / 100; oo.remaining = Math.max(0, left); oo.status = left <= 0 || closeShort ? 'Received' : 'Partly received'; oo.closedAt = oo.status === 'Received' ? new Date().toISOString() : ''; oo.receipts = (oo.receipts || []).concat([{ t: new Date().toISOString(), staff: d.me.name, qty: rqv, note: rargs.note }]); }
+      if (i) { i.onHand = Math.round((i.onHand + rqv) * 100) / 100; i.onOrder = oo && oo.status !== 'Received' ? oo.remaining : 0; i.low = i.reorderPoint !== null && i.onHand <= i.reorderPoint; i.needsOrder = i.low && !i.onOrder; }
+    }, 'receiveOrder', rargs, left > 0 && !closeShort ? 'Received ' + qty(rqv) + '. ' + qty(left) + ' ' + o.unit + ' still to come; the order stays open.' : 'Received. Order closed.');
+  } else if (f.id === 'orderForm' || f.id === 'order1Form') {
+    var lines = [];
+    f.querySelectorAll('[data-ol]').forEach(function (cb) { if (cb.checked) lines.push({ itemId: cb.dataset.ol, qty: f.querySelector('[data-oq="' + cb.dataset.ol + '"]').value }); });
+    if (!lines.length) return toast('Tick at least one item.', 'err');
+    var exp = val('oExp'), vendor = f.dataset.vendor;
+    optimistic(function (d) {
+      lines.forEach(function (l) {
+        var i = d.items.filter(function (y) { return y.id === l.itemId; })[0]; if (!i) return;
+        var q = Number(l.qty);
+        d.orders.push({ id: 'pending-' + i.id, po: '', kind: 'stock', itemId: i.id, item: i.name, unit: i.unit, vendor: vendor || i.vendor, qty: q, unitCost: i.cost, expected: exp,
+                        orderedAt: new Date().toISOString(), orderedBy: d.me.name, note: val('oNote'), status: 'Ordered', received: 0, remaining: q, receipts: [] });
+        i.onOrder = q; i.due = exp; i.needsOrder = false;
+      });
+    }, 'placeOrder', { lines: lines, vendor: vendor, expected: exp, note: val('oNote') }, 'Order recorded. Everyone now sees it as on order.');
+  } else if (f.id === 'oeForm') {
+    var cancel = sub && sub.dataset.mode === 'cancel';
+    if (cancel && !val('oeNote').trim()) return toast('Say why the order is cancelled.', 'err');
+    call('updateOrder', { orderId: f.dataset.id, expected: cancel ? '' : val('oeExp'), note: val('oeNote'), cancel: cancel }).then(done(cancel ? 'Order cancelled.' : 'Order updated.')).catch(function () {});
+  } else if (f.id === 'noteForm') {
+    var text = val('noteText').trim(); if (!text) return;
+    optimistic(function (d) { d.notes.unshift({ t: new Date().toISOString(), staff: d.me.name, note: text }); }, 'postNote', { note: text }, 'Note posted for everyone.');
+  } else if (f.id === 'itemForm') {
+    call('saveItem', { id: f.dataset.id, name: val('aiName'), category: val('aiCat'), unit: val('aiUnit'), cost: val('aiCost'), par: val('aiPar'),
+      reorderPoint: val('aiRp'), vendor: val('aiVendor'), active: $('aiActive').checked }, 'Item saved.')
+      .then(function () { return call('adminData'); }).then(function (a) { S.admin = a; S.ui = {}; renderView(); }).catch(function () {});
+  } else if (f.id === 'gameForm') {
+    call('saveGame', { id: f.dataset.id, title: val('agTitle'), minP: val('agMin'), maxP: val('agMax'), minutes: val('agMins'), shelf: val('agShelf'), value: val('agVal') }, 'Game saved.')
+      .then(function () { S.ui = {}; renderView(); }).catch(function () {});
+  } else if (f.id === 'staffForm') {
+    var sargs = { name: val('asName'), role: val('asRole'), pin: val('asPin'), active: $('asActive').checked };
+    if (S.ui.photo) sargs.photo = S.ui.photo; else if ($('asNoPhoto') && $('asNoPhoto').checked) sargs.photo = '';
+    call('saveStaff', sargs, 'Staff saved.')
+      .then(function () { return call('adminData'); }).then(function (a) { S.admin = a; syncStaff(a); S.ui = {}; renderView(); }).catch(function () {});
+  } else if (f.dataset.setting) {
+    var k = f.dataset.setting;
+    call('saveSetting', { key: k, value: val('set_' + k) }, 'Setting saved.')
+      .then(function () { return call('adminData'); }).then(function (a) { S.admin = a; renderView(); }).catch(function () {});
+  } else if (f.id === 'resetForm') {
+    var mode = f.querySelector('input[name=rmode]:checked').value;
+    call('resetData', { mode: mode, confirm: val('resetConfirm') }, mode === 'sample' ? 'Sample data reloaded.' : 'Sample data cleared. Add your real items and games.')
+      .then(function () { return call('adminData'); }).then(function (a) { S.admin = a; render(); }).catch(function () {});
+  }
+});
+
+/* ---------- live sync between devices ---------- */
+function refresh(byOther) {
+  return post('bootstrap').then(function (r) {
+    applyServer(r);
+    if (S.pending || formOpen() || typing()) { S.latest = r.data; paintLive(); return; }
+    S.data = r.data; S.latest = null;
+    var hadQ = document.activeElement && document.activeElement.id === 'q', y = window.scrollY;
+    render(); window.scrollTo(0, y);
+    if (hadQ && $('q')) { $('q').focus({ preventScroll: true }); var L = $('q').value.length; $('q').setSelectionRange(L, L); }
+    if (byOther) toast(byOther, 'info');
+  }).catch(function (e) { handleErr(e, true); });
+}
+function ping() {
+  if (!S.token || document.hidden || S.pending) return;
+  var idle = (S.data && S.data.settings.IDLE_MINUTES ? S.data.settings.IDLE_MINUTES : 15) * 60000;
+  if (Date.now() - S.idleAt > idle) { lockScreen(); toast('Locked after ' + Math.round(idle / 60000) + ' idle minutes.', 'info'); return; }
+  post('ping', {}, { v: S.version }).then(function (p) {
+    S.online = true; S.lastSync = Date.now();
+    if (!p.data) return paintLive();
+    S.version = p.v;
+    var me = S.data && S.data.me.name, msg = p.by && p.by !== me && p.by !== 'Setup' && p.what && p.what !== 'signed in' && p.what !== 'signed out' && p.what !== 'nothing' && p.what !== 'missed a PIN' ? first(p.by) + ' ' + p.what + '.' : '';
+    if (S.pending || formOpen() || typing() || ['count', 'admin'].indexOf(S.view) > -1) { S.latest = p.data; paintLive(); if (msg) toast(msg + ' Your screen updates when you finish.', 'info'); return; }
+    S.data = p.data; S.latest = null;
+    var hadQ = document.activeElement && document.activeElement.id === 'q', y = window.scrollY;
+    render(); window.scrollTo(0, y);
+    if (hadQ && $('q')) { $('q').focus({ preventScroll: true }); var L = $('q').value.length; $('q').setSelectionRange(L, L); }
+    if (msg) toast(msg, 'info');
+  }).catch(function (e) { handleErr(e, true); });
+}
+setInterval(ping, 8000);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) ping(); });
+setInterval(paintLive, 5000);
+
+/* Start */
+(function () {
+  var t = loadToken();
+  if (!t) return lockScreen(true);
+  S.token = t;
+  post('bootstrap').then(function (r) {
+    applyServer(r); S.data = r.data;
+    return post('staffNames').then(function (l) { S.staff = l.data; });
+  }).then(function () { S.view = S.data.me.level >= 2 ? 'dashboard' : 'checkout'; render(); })
+    .catch(function () { saveToken(null); lockScreen(true); });
+})();
+</script>
+</body>
+</html>

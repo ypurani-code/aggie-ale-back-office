@@ -96,7 +96,7 @@ export function log(db, now, staff, action, detail) {
 export function staffNames(db, now) {
   const on = onShift(db, now);
   return db.staff.filter((s) => s.active)
-    .map((s) => ({ name: s.name, role: s.role, on: on.includes(s.name) }))
+    .map((s) => ({ name: s.name, role: s.role, on: on.includes(s.name), photo: s.photo || '' }))
     .sort((a, b) => ROLES[b.role] - ROLES[a.role] || a.name.localeCompare(b.name));
 }
 
@@ -614,7 +614,7 @@ export function reports(db, now, me, args) {
 /* ---------- admin (owners) ---------- */
 
 export function adminData(db, now) {
-  return { staff: db.staff.map((s) => ({ name: s.name, role: s.role, active: s.active })),
+  return { staff: db.staff.map((s) => ({ name: s.name, role: s.role, active: s.active, photo: s.photo || '' })),
            items: db.items.map((i) => itemView(db, i)), log: db.log.slice(-300).reverse(), settings: db.settings, onShift: onShift(db, now) };
 }
 
@@ -660,18 +660,25 @@ export function saveStaff(db, now, me, a) {
   const pin = String(a.pin || '');
   if (pin && !/^\d{4}$/.test(pin)) fail('The PIN must be exactly 4 digits.');
   const active = a.active !== false;
+  let photo;
+  if (a.photo === '') photo = '';
+  else if (a.photo !== undefined && a.photo !== null) {
+    if (!/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(a.photo)) || String(a.photo).length > 90000) fail('The photo must be a small JPEG or PNG.');
+    photo = String(a.photo);
+  }
   const s = db.staff.find((r) => r.name.toLowerCase() === name.toLowerCase());
   if (s) {
     const owners = db.staff.filter((r) => r.role === 'Owner' && r.active);
     if (s.role === 'Owner' && s.active && owners.length === 1 && (a.role !== 'Owner' || !active)) fail('There must always be at least one active owner.');
     s.role = a.role; s.active = active;
+    if (photo !== undefined) s.photo = photo;
     if (pin) { s.salt = randomBytes(12).toString('hex'); s.hash = hashPin(pin, s.salt); s.fails = 0; s.lockedUntil = 0; }
     if (!active) Object.keys(db.sessions).forEach((k) => { if (db.sessions[k].name === s.name) delete db.sessions[k]; });
-    log(db, now, me.name, 'Edited staff', s.name + ': ' + a.role + (active ? '' : ', deactivated') + (pin ? ', PIN reset' : ''));
+    log(db, now, me.name, 'Edited staff', s.name + ': ' + a.role + (active ? '' : ', deactivated') + (pin ? ', PIN reset' : '') + (photo !== undefined ? (photo ? ', new photo' : ', photo removed') : ''));
   } else {
     if (!pin) fail('A new staff member needs a 4-digit PIN.');
     const salt = randomBytes(12).toString('hex');
-    db.staff.push({ name, role: a.role, salt, hash: hashPin(pin, salt), active, fails: 0, lockedUntil: 0 });
+    db.staff.push({ name, role: a.role, salt, hash: hashPin(pin, salt), active, fails: 0, lockedUntil: 0, photo: photo || '' });
     log(db, now, me.name, 'Added staff', name + ' as ' + a.role);
   }
   return 'updated staff';

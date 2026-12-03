@@ -1,15 +1,14 @@
 {
-  "name": "aggie-ale-netlify",
-  "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "name": "aggie-ale-back-office",
+  "version": "2.0.0",
+  "description": "Aggie Ale & Games back office on Netlify: game checkout, inventory, orders and missing-piece tracking",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node test/api.test.mjs",
+    "dev": "node test/serve.mjs"
   },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
   "dependencies": {
     "@netlify/blobs": "^11.1.12"
-  }
+  },
+  "private": true,
+  "type": "module"
 }
