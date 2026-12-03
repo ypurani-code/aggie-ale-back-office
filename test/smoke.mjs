@@ -1,0 +1,17 @@
+import { start } from './harness.mjs';
+const { server, api } = await start();
+let t0 = Date.now();
+const names = await api('staffNames');
+console.log('staffNames', names.status, names.data.length, Date.now() - t0, 'ms (first load seeds sample)');
+const bad = await api('login', { name: 'Priya Shah', pin: '0000' });
+console.log('bad pin', bad.status, bad.error);
+const lead = await api('login', { name: 'Maria Gonzalez', pin: '2201' });
+const staff = await api('login', { name: 'Priya Shah', pin: '3301' });
+const owner = await api('login', { name: 'Yash Purani', pin: '1105' });
+console.log('logins', lead.status, staff.status, owner.status, lead.data.role);
+const b = lead.data.boot;
+console.log('boot sizes: games', b.games.length, 'items', b.items.length, 'open', b.open.length, 'orders', b.orders.length, 'issues', b.issues.length, 'bytes', JSON.stringify(b).length);
+console.log('open orders', b.orders.filter(o => o.status === 'Ordered' || o.status === 'Partly received').map(o => o.id + ' ' + o.kind + ' ' + o.item + ' ' + o.status + ' rem ' + o.remaining + ' due ' + o.expected));
+console.log('items on order', b.items.filter(i => i.onOrder).map(i => i.name + ' onOrder ' + i.onOrder + ' low ' + i.low + ' needsOrder ' + i.needsOrder));
+console.log('items needing order', b.items.filter(i => i.needsOrder).map(i => i.name + ' suggest ' + i.suggest));
+console.log('open issues', b.issues.filter(i => i.status !== 'Resolved').map(i => i.id + ' ' + i.title + ' ' + i.status + ' ' + i.summary + ' playable ' + i.playable));
